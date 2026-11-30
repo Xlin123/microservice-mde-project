@@ -247,6 +247,19 @@ class System:
         """Entities of every database the application depends on."""
         return tuple(entity for entity in self.entities if entity.container_id in application.database_ids)
 
+    def databases_of(self, application: ApplicationContainer) -> tuple[DatabaseContainer, ...]:
+        """The databases the application depends on, in container order."""
+        return tuple(database for database in self.databases if database.id in application.database_ids)
+
+    def inverse_associations(self, entity: Entity) -> tuple[tuple[Entity, Association], ...]:
+        """Each (owner, association) whose reference end targets `entity`."""
+        return tuple(
+            (owner, association)
+            for owner in self.entities
+            for association in owner.associations
+            if association.target_id == entity.id
+        )
+
     def entity(self, entity_id: str) -> Entity:
         return next(entity for entity in self.entities if entity.id == entity_id)
 

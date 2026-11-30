@@ -1,0 +1,48 @@
+{% include '_generated_header.j2' %}
+"""SQLAlchemy models for the databases {{ service.name }} uses.
+
+Each database has its own declarative base, so creating one database's tables never
+creates another's. Table and column names are the model names exactly.
+"""
+{% if service.databases %}
+
+import sqlalchemy
+from sqlalchemy import orm
+{% for database in service.databases %}
+
+
+class {{ database.base_class }}(orm.DeclarativeBase):
+    """Tables of the {{ database.name }} database."""
+{% endfor %}
+{% for database in service.databases %}
+{% for model in database.models %}
+
+
+class {{ model.class_name }}({{ database.base_class }}):
+    __tablename__ = {{ model.table_name | pyrepr }}
+
+{% for column in model.columns %}
+    {{ column.name }}: orm.Mapped[{{ column.python_type }}] = orm.mapped_column(
+        {{ column.sql_type }},
+{% if column.foreign_key %}
+        sqlalchemy.ForeignKey({{ column.foreign_key | pyrepr }}, ondelete='RESTRICT'),
+{% endif %}
+{% if column.primary_key %}
+        primary_key=True,
+        autoincrement=False,
+{% endif %}
+        nullable={{ column.nullable }},
+    )
+{% endfor %}
+{% for relationship in model.relationships %}
+    {{ relationship.name }}: {{ relationship.annotation }} = orm.relationship(
+        back_populates={{ relationship.back_populates | pyrepr }},
+        foreign_keys={{ relationship.foreign_keys }},
+{% if relationship.remote_side %}
+        remote_side=[{{ relationship.remote_side }}],
+{% endif %}
+    )
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{% endif %}

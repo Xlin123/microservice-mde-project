@@ -1,0 +1,26 @@
+{% include '_generated_header.j2' %}
+"""FastAPI application factory for {{ service.name }}."""
+
+import fastapi
+
+{% if service.routers %}
+from {{ service.generated_package }} import routers
+{% endif %}
+from {{ service.generated_package }}.runtime import errors
+
+
+def create_app(
+{%- if service.routers %}*
+{%- for router in service.routers %}, {{ router.cls.attribute }}: routers.{{ router.cls.name }}{% endfor %}
+{%- endif %}) -> fastapi.FastAPI:
+    """The {{ service.name }} application, serving the given router implementations.
+
+    Unimplemented operations answer 501. Redirects for trailing slashes are off, so
+    every URL is exactly the modelled prefix plus path (CON-39).
+    """
+    app = fastapi.FastAPI(title={{ service.name | pyrepr }}, redirect_slashes=False)
+    errors.install_error_handlers(app)
+{% for router in service.routers %}
+    app.include_router(routers.{{ router.builder }}({{ router.cls.attribute }}))
+{% endfor %}
+    return app

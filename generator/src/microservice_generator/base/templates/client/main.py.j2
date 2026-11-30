@@ -1,0 +1,37 @@
+"""Entry point of {{ service.name }}: builds the implementations and the app.
+
+Created once by microservice-generator and never overwritten: this file is yours.
+Serve with:
+
+    uvicorn {{ service.package }}.main:app
+"""
+
+from {{ service.generated_package }}.app import create_app
+{% if service.databases %}
+from {{ service.generated_package }}.db import session
+{% endif %}
+{% set modules = [] %}
+{% if service.repositories %}{% set modules = modules + ['repositories'] %}{% endif %}
+{% if service.routers %}{% set modules = modules + ['routers'] %}{% endif %}
+{% if service.services %}{% set modules = modules + ['services'] %}{% endif %}
+{% if modules %}
+
+from {{ service.package }} import {{ modules | join(', ') }}
+{% endif %}
+
+{% for database in service.databases %}
+{{ database.engine_function }} = session.{{ database.engine_function }}()
+{% endfor %}
+{% for cls in service.repositories %}
+{{ cls.attribute }} = repositories.{{ cls.implementation }}({% for dependency in cls.dependencies %}{{ dependency.name }}={{ dependency.name }}{% if not loop.last %}, {% endif %}{% endfor %})
+{% endfor %}
+{% for cls in service.services %}
+{{ cls.attribute }} = services.{{ cls.implementation }}({% for dependency in cls.dependencies %}{{ dependency.name }}={{ dependency.name }}{% if not loop.last %}, {% endif %}{% endfor %})
+{% endfor %}
+{% for router in service.routers %}
+{{ router.cls.attribute }} = routers.{{ router.cls.implementation }}({% for dependency in router.cls.dependencies %}{{ dependency.name }}={{ dependency.name }}{% if not loop.last %}, {% endif %}{% endfor %})
+{% endfor %}
+{% if modules or service.databases %}
+
+{% endif %}
+app = create_app({% for router in service.routers %}{{ router.cls.attribute }}={{ router.cls.attribute }}{% if not loop.last %}, {% endif %}{% endfor %})

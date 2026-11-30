@@ -1,0 +1,41 @@
+{% from '_macros.j2' import abstract_methods, constructor, forward, signature %}
+{% include '_generated_header.j2' %}
+"""Abstract HTTP routers of {{ service.name }} and the functions registering them.
+
+Implement the routers in {{ service.package }}.routers. Each `build_*` function
+registers the modelled routes, so the HTTP interface always matches the model,
+whatever signature an implementation declares.
+"""
+{% if service.routers %}
+
+import abc
+
+import fastapi
+{% set imports = service.imports(service.router_classes) %}
+{% if imports %}
+
+from {{ service.generated_package }} import {{ imports | join(', ') }}
+{% endif %}
+{% for router in service.routers %}
+
+
+class {{ router.cls.name }}(abc.ABC):
+    """Routes under {{ router.prefix }}."""
+{{ constructor(router.cls, 'routers') }}
+{{- abstract_methods(router.cls) }}
+
+def {{ router.builder }}(implementation: {{ router.cls.name }}) -> fastapi.APIRouter:
+    """An APIRouter serving `implementation` at the modelled paths, in registration order."""
+    if not isinstance(implementation, {{ router.cls.name }}):
+        raise TypeError(f'expected an instance of {{ router.cls.name }}, got {type(implementation).__name__}')
+    router = fastapi.APIRouter(prefix={{ router.prefix | pyrepr }}, tags=[{{ router.cls.name | pyrepr }}])
+{% for route in router.routes %}
+
+    @router.{{ route.http_method }}({{ route.path | pyrepr }}{% if route.status_code %}, status_code={{ route.status_code }}{% endif %})
+    def {{ route.method.name }}{{ signature(route.method, with_self=False) }}:
+        return implementation.{{ route.method.name }}({{ forward(route.method) }})
+{% endfor %}
+
+    return router
+{% endfor %}
+{% endif %}

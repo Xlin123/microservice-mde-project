@@ -1,0 +1,42 @@
+{#- Signature of a method view: "(self, *, a: int, b: str | None = None) -> T". -#}
+{% macro signature(method, with_self=True) -%}
+({% if with_self %}self{% endif %}
+{%- if method.parameters %}{% if with_self %}, {% endif %}*
+{%- for parameter in method.parameters %}, {{ parameter.name }}: {{ parameter.annotation }}
+{%- if parameter.optional %} = None{% endif %}{% endfor %}{% endif %}) -> {{ method.returns }}
+{%- endmacro %}
+
+{#- Keyword arguments forwarding every parameter: "a=a, b=b". -#}
+{% macro forward(method) -%}
+{% for parameter in method.parameters %}{{ parameter.name }}={{ parameter.name }}{% if not loop.last %}, {% endif %}{% endfor %}
+{%- endmacro %}
+
+{#- Constructor storing each dependency; omitted when there are none. -#}
+{% macro constructor(cls, own_module) %}
+{% if cls.dependencies %}
+
+    def __init__(self, *
+{%- for dependency in cls.dependencies %}, {{ dependency.name }}: {% if dependency.module != own_module %}{{ dependency.module }}.{% endif %}{{ dependency.class_name }}{% endfor %}) -> None:
+{% for dependency in cls.dependencies %}
+        self.{{ dependency.name }} = {{ dependency.name }}
+{% endfor %}
+{% endif %}
+{% endmacro %}
+
+{#- One abstract method per method view. -#}
+{% macro abstract_methods(cls) %}
+{% for method in cls.methods %}
+
+    @abc.abstractmethod
+    def {{ method.name }}{{ signature(method) }}: ...
+{% endfor %}
+{% endmacro %}
+
+{#- One stub per method view, raising NotImplementedOperation until implemented. -#}
+{% macro stub_methods(cls) %}
+{% for method in cls.methods %}
+
+    def {{ method.name }}{{ signature(method) }}:
+        raise NotImplementedOperation({{ method.operation | pyrepr }})
+{% endfor %}
+{% endmacro %}

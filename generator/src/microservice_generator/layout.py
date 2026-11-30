@@ -1,33 +1,69 @@
 """Decide which files to generate for a `System`, without touching the disk.
 
 Example:
-    files = project_files(system)
-    print(sorted(str(path) for path in files))
+    for service in plan(system):
+        print(service.generated_package, sorted(service.generated_files))
 """
 
+from collections import Counter
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from microservice_generator import naming
-from microservice_generator.emit.app import errors_module, main_module
-from microservice_generator.emit.routers import router_module
-from microservice_generator.emit.schemas import schemas_module
-from microservice_generator.emit.source import GENERATED_HEADER
+from microservice_generator.errors import IRError
 from microservice_generator.ir import ApplicationContainer, Entity, System
+from microservice_generator.render import render, runtime_files
+from microservice_generator.views import GENERATED_SUFFIX, ServiceView, service_view
 
-SUBPACKAGES = ('app', 'routers', 'schemas', 'services', 'repositories', 'db')
+MARKER_FILE = '.microservice-generator'
+"""Present in every generated package; only directories holding it are ever replaced."""
+
+GENERATED_TEMPLATES = (
+    ('generated/__init__.py.j2', '__init__.py'),
+    ('generated/MARKER.j2', MARKER_FILE),
+    ('generated/schemas.py.j2', 'schemas.py'),
+    ('generated/repositories.py.j2', 'repositories.py'),
+    ('generated/services.py.j2', 'services.py'),
+    ('generated/routers.py.j2', 'routers.py'),
+    ('generated/app.py.j2', 'app.py'),
+    ('generated/db/__init__.py.j2', 'db/__init__.py'),
+    ('generated/db/models.py.j2', 'db/models.py'),
+    ('generated/db/session.py.j2', 'db/session.py'),
+)
+"""(template, path inside `<service>_generated/`) for every generated file."""
+
+CLIENT_TEMPLATES = (
+    ('client/__init__.py.j2', '__init__.py'),
+    ('client/repositories.py.j2', 'repositories.py'),
+    ('client/services.py.j2', 'services.py'),
+    ('client/routers.py.j2', 'routers.py'),
+    ('client/main.py.j2', 'main.py'),
+)
+"""(template, path inside `<service>/`) for every client file scaffolded once."""
 
 
-def project_files(system: System) -> dict[PurePosixPath, str]:
-    """Map each output path, relative to the output directory, to its contents.
+@dataclass(frozen=True)
+class ServiceOutput:
+    """Everything the generator writes for one application.
 
-    One package is generated per application container. Database containers get no
-    package of their own; their entities are generated inside each application that
-    depends on them. Raises `IRError` if generated Python names would collide.
+    `generated_files` are relative to `generated_package`, which is replaced whole.
+    `client_files` are relative to the output directory and written only if missing.
     """
-    files: dict[PurePosixPath, str] = {}
-    for application in system.applications:
-        files.update(_application_files(system, application))
-    return files
+
+    generated_package: str
+    generated_files: dict[PurePosixPath, str]
+    client_files: dict[PurePosixPath, str]
+
+
+def plan(system: System) -> tuple[ServiceOutput, ...]:
+    """The output for every application container.
+
+    Database containers get no package of their own; their entities are generated
+    inside each application that depends on them. Raises `IRError` if generated
+    package or Python names would collide.
+    """
+    _check_package_names(system)
+    return tuple(_service_output(system, application) for application in system.applications)
 
 
 def application_entities(system: System, application: ApplicationContainer) -> tuple[Entity, ...]:
@@ -46,22 +82,29 @@ def application_entities(system: System, application: ApplicationContainer) -> t
     )
 
 
-def _application_files(system: System, application: ApplicationContainer) -> dict[PurePosixPath, str]:
+def _check_package_names(system: System) -> None:
+    packages = [
+        name
+        for application in system.applications
+        for name in (application.package_name, f'{application.package_name}{GENERATED_SUFFIX}')
+    ]
+    for name in sorted(name for name, count in Counter(packages).items() if count > 1):
+        raise IRError('containers', f'two applications would both generate the package {name!r}')
+
+
+def _service_output(system: System, application: ApplicationContainer) -> ServiceOutput:
     entities = application_entities(system, application)
     naming.check_application(system, application, entities)
-    routers = system.routers_of(application)
-    package = application.package_name
-    schema_names = {entity.id: f'schemas.{naming.schema_name(entity)}' for entity in entities}
+    service = service_view(system, application, entities)
+    generated = {PurePosixPath(path): _render(template, service) for template, path in GENERATED_TEMPLATES}
+    for path, source in runtime_files().items():
+        generated[PurePosixPath('runtime') / path] = source
+    client = {
+        PurePosixPath(service.package) / path: _render(template, service)
+        for template, path in CLIENT_TEMPLATES
+    }
+    return ServiceOutput(service.generated_package, generated, client)
 
-    root = PurePosixPath(package)
-    files = {root / '__init__.py': f'{GENERATED_HEADER}"""The {application.name} service."""\n'}
-    for subpackage in SUBPACKAGES:
-        files[root / subpackage / '__init__.py'] = GENERATED_HEADER
-    files[root / 'app' / 'main.py'] = main_module(application, routers)
-    files[root / 'app' / 'errors.py'] = errors_module()
-    files[root / 'schemas' / 'entities.py'] = schemas_module(system, entities)
-    for router in routers:
-        files[root / 'routers' / f'{naming.snake_case(router.name)}.py'] = router_module(
-            router, package, schema_names
-        )
-    return files
+
+def _render(template: str, service: ServiceView) -> str:
+    return render(template, service=service)
