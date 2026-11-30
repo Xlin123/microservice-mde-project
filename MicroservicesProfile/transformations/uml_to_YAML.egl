@@ -1,0 +1,233 @@
+[%
+// Discover UML Model elements without tying the template to a launch model name.
+var roots = Element.all.select(e | e.eClass().name = 'Model' and e.isSystemModel());
+if (roots.size() <> 1) {
+  throw 'Load exactly one application UML Model for this transformation.';
+}
+var root = roots.first();
+var elements = root.allOwnedElements().select(e | not e.underProfile());
+var containers = elements.select(e | e.isKindOf(Component) and
+  (e.hasRole('ApplicationService') or e.hasRole('DatabaseService')))
+  .asSequence().sortBy(e | e.yamlId());
+var classes = elements.select(e | e.isKindOf(Class) and
+  (e.hasRole('Router') or e.hasRole('Service') or e.hasRole('Repository') or e.hasRole('Entity')))
+  .asSequence().sortBy(e | e.yamlId());
+var modelDependencies = elements.select(e | e.isKindOf(Dependency));
+var associations = elements.select(e | e.isKindOf(Association))
+  .asSequence().sortBy(e | e.yamlId());
+%]
+version: "1.0"
+
+model:
+  name: [%=root.name.yaml()%]
+
+[% if (containers.isEmpty()) { %]
+containers: {}
+[% } else { %]
+containers:
+[% for (container in containers) { %]
+  [%=container.yamlId().yaml()%]:
+    kind: [%=container.yamlKind()%]
+    ports:
+      host: [%=container.tag('hostPort')%]
+      container: [%=container.tag('containerPort')%]
+[% var targets = container.targets(); if (not targets.isEmpty()) { %]
+    depends_on: [[%=targets.collect(t | t.yamlId().yaml()).concat(', ')%]]
+[% } if (container.hasRole('DatabaseService')) { %]
+    database: [%=container.tag('databaseName').yaml()%]
+    volume: [%=container.tag('databaseVolume').yaml()%]
+[% } } } %]
+
+[% if (classes.isEmpty()) { %]
+classes: {}
+[% } else { %]
+classes:
+[% for (cls in classes) { %]
+  [%=cls.yamlId().yaml()%]:
+    kind: [%=cls.yamlKind()%]
+    container: [%=cls.owner.yamlId().yaml()%]
+[% var targets = cls.targets(); if (not targets.isEmpty()) { %]
+    depends_on: [[%=targets.collect(t | t.yamlId().yaml()).concat(', ')%]]
+[% } if (cls.hasRole('Router')) { %]
+    prefix: [%=cls.tag('prefix').yaml()%]
+[% } if (cls.hasRole('Entity')) {
+     var attributes = cls.ownedAttribute.select(a | a.association.isUndefined());
+%]
+    attributes:
+[% for (attribute in attributes) { %]
+      [%=attribute.name.yaml()%]:
+        type: [%=attribute.type.yamlType().yaml()%]
+        multiplicity: [%=attribute.yamlMultiplicity().yaml()%]
+        primary_key: [%=attribute.isID%]
+[% }
+   var entityAssociations = associations.select(a | a.collectionEnd().type = cls);
+   if (not entityAssociations.isEmpty()) {
+%]
+    associations:
+[% for (association in entityAssociations) {
+     var reference = association.referenceEnd();
+     var inverse = association.collectionEnd();
+%]
+      [%=reference.name.yaml()%]:
+        role: [%=reference.name.yaml()%]
+        target: [%=reference.type.yamlId().yaml()%]
+        multiplicity: [%=reference.yamlMultiplicity().yaml()%]
+        inverse:
+          role: [%=inverse.name.yaml()%]
+          multiplicity: [%=inverse.yamlMultiplicity().yaml()%]
+[% } }
+   } else if (not cls.ownedOperation.isEmpty()) {
+%]
+    methods:
+[% for (method in cls.ownedOperation) {
+     var calls = method.targets();
+%]
+      [%=method.name.yaml()%]:[% if (calls.isEmpty() and method.ownedParameter.isEmpty() and not method.hasRole('Route')) { %] {}[% } %][%='\n'%]
+[% if (not calls.isEmpty()) { %]
+        calls: [[%=calls.collect(t | t.yamlId().yaml()).concat(', ')%]]
+[% } if (method.hasRole('Route')) {
+     var httpMethod = method.tag('method');
+     if (not httpMethod.isKindOf(String)) { httpMethod = httpMethod.name; }
+%]
+        http:
+          method: [%=httpMethod.yaml()%]
+          path: [%=method.tag('path').yaml()%]
+[% } var parameters = method.ownedParameter.select(p | p.direction.name = 'in');
+     if (not parameters.isEmpty()) {
+%]
+        parameters:
+[% for (parameter in parameters) { %]
+          [%=parameter.name.yaml()%]:
+            type: [%=parameter.type.yamlType().yaml()%]
+            multiplicity: [%=parameter.yamlMultiplicity().yaml()%]
+[% var value = parameter.defaultValue; if (value.isDefined()) {
+     if (value.isKindOf(LiteralNull)) {
+%]
+            default:
+              kind: "null"
+[% } else { %]
+            default:
+              kind: literal
+[% if (value.isKindOf(LiteralString)) { %]
+              value: [%=value.value.yaml()%]
+[% } else { %]
+              value: [%=value.value%]
+[% } } } } }
+   var result = method.ownedParameter.selectOne(p | p.direction.name = 'return');
+   if (result.isDefined()) {
+%]
+        returns:
+          type: [%=result.type.yamlType().yaml()%]
+          multiplicity: [%=result.yamlMultiplicity().yaml()%]
+[% } } } } } %]
+[%
+@cached
+operation Element hasRole(name : String) : Boolean {
+  return self.getAppliedStereotypes().exists(s |
+    s.qualifiedName = 'MicroservicesProfile::' + name or
+    s.allParents().exists(p | p.qualifiedName = 'MicroservicesProfile::' + name));
+}
+
+operation Element tag(name : String) : Any {
+  var stereotype = self.getAppliedStereotypes()
+    .selectOne(s | s.getAllAttributes().exists(a | a.name = name));
+  return self.getValue(stereotype, name);
+}
+
+operation Element underProfile() : Boolean {
+  var ancestor = self;
+  while (ancestor.isDefined()) {
+    if (ancestor.isKindOf(Profile)) { return true; }
+    ancestor = ancestor.owner;
+  }
+  return false;
+}
+
+operation Element isSystemModel() : Boolean {
+  if (self.underProfile() or self.owner.isDefined()) { return false; }
+  var resource = self.eResource();
+  if (resource.isUndefined()) { return false; }
+  var resources = resource.getResourceSet();
+  // Use the existing EMF URI object: EGL's native loader may not see EMF classes.
+  var resourceURI = resource.getURI();
+  return not Sequence {'pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml',
+    'pathmap://UML_METAMODELS/UML.metamodel.uml'}.exists(uri |
+      resources.getResource(resourceURI.createURI(uri), false) = resource);
+}
+
+// Escape separators inside a name so namespaces remain unambiguous.
+operation String namespacePart() : String {
+  if (self.isEmpty()) { return ''; }
+  var escaped = '';
+  for (index in 0.to(self.length() - 1)) {
+    var character = self.substring(index, index + 1);
+    if (character = '\\' or character = '.') { escaped = escaped + '\\'; }
+    escaped = escaped + character;
+  }
+  return escaped;
+}
+
+operation Element yamlId() : String {
+  if (self.isKindOf(Component)) { return self.name.namespacePart(); }
+  if (self.isKindOf(Association)) {
+    return self.collectionEnd().type.yamlId() + '.' + self.referenceEnd().name.namespacePart();
+  }
+  return self.owner.yamlId() + '.' + self.name.namespacePart();
+}
+
+// Double-quoted YAML scalars preserve strings such as "null", "true", and "1".
+// Escape line breaks and control characters rather than producing multiline YAML.
+operation String yaml() : String {
+  if (self.isEmpty()) { return '""'; }
+  var result = '"';
+  for (i in 0.to(self.length() - 1)) {
+    var character = self.substring(i, i + 1);
+    var code = self.codePointAt(i);
+    if (character = '\\') { result = result + '\\\\'; }
+    else if (character = '"') { result = result + '\\"'; }
+    else if (code < 32 or (code >= 127 and code <= 159) or code = 8232 or code = 8233) {
+      var hex = '0000' + Native('java.lang.Integer').toHexString(code);
+      result = result + '\\u' + hex.substring(hex.length() - 4);
+    }
+    else { result = result + character; }
+  }
+  return result + '"';
+}
+
+operation MultiplicityElement yamlMultiplicity() : String {
+  if (self.lower = 1 and self.upper = 1) { return '1'; }
+  var upper = self.upper.toString();
+  if (self.upper = -1) { upper = '*'; }
+  return self.lower.toString() + '..' + upper;
+}
+
+operation Type yamlType() : String {
+  if (self.isKindOf(PrimitiveType)) { return self.name; }
+  return self.yamlId();
+}
+
+operation Element yamlKind() : String {
+  if (self.hasRole('ApplicationService')) { return 'application'; }
+  if (self.hasRole('DatabaseService')) { return 'database'; }
+  if (self.hasRole('Router')) { return 'router'; }
+  if (self.hasRole('Service')) { return 'service'; }
+  if (self.hasRole('Repository')) { return 'repository'; }
+  return 'entity';
+}
+
+operation Element targets() : Sequence {
+  var targets = new Set;
+  for (dependency in modelDependencies.select(d | d.client.includes(self))) {
+    targets.addAll(dependency.supplier);
+  }
+  return targets.asSequence().sortBy(e | e.yamlId());
+}
+
+operation Association referenceEnd() : Property {
+  return self.memberEnd.selectOne(e | e.upper = 1);
+}
+
+operation Association collectionEnd() : Property {
+  return self.memberEnd.selectOne(e | e.upper = -1);
+}
+%]

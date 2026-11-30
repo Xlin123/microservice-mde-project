@@ -3,10 +3,13 @@
 # This is a readable template, not a machine-enforced validation schema.
 #
 # Conventions:
-# - Container, class, and method IDs are globally unique; references use IDs.
-# - Names are model names and may differ from their IDs.
+# - Container keys are their names; class keys are <container>.<class>.
+# - Method keys are local names; calls use <container>.<class>.<method>.
+# - Entity type and dependency references use qualified names.
+# - Dots and backslashes inside namespace segments are backslash-escaped.
+# - Renaming an element changes its namespace; regenerate all references together.
 # - Primitive types: String, Integer, Boolean, Real.
-# - Parameter and return types may also reference an entity ID.
+# - Parameter and return types may also reference a qualified entity name.
 # - Multiplicities: "1" (required), "0..1" (optional), "0..*" (collection).
 # - Omitted multiplicity means "1"; omitted primary_key means false.
 # - Every entity has exactly one required Integer or String primary key.
@@ -19,8 +22,7 @@ model:
   name: <system_name>
 
 containers:
-  <container_id>:
-    name: <container_name>
+  <container_name>:
     kind: <application_or_database>
 
     ports:
@@ -28,7 +30,7 @@ containers:
       container: <container_port>
 
     # Optional: application dependencies on database containers.
-    depends_on: [<database_container_id>]
+    depends_on: [<database_container_name>]
 
     # Database containers only.
     database: <database_name>
@@ -36,24 +38,22 @@ containers:
 
 classes:
   # Routers, services, and repositories belong to application containers.
-  <class_id>:
-    name: <class_name>
+  <container_name>.<class_name>:
     kind: <router_or_service_or_repository>
-    container: <application_container_id>
+    container: <application_container_name>
 
     # Optional: outgoing class dependencies in permitted directions.
     # Repository dependencies may target entities.
-    depends_on: [<class_or_entity_id>]
+    depends_on: [<qualified_class_or_entity_name>]
 
     # Routers only: static URL prefix, e.g. /orders.
     prefix: <url_prefix>
 
     methods:
-      <method_id>:
-        name: <method_name>
+      <method_name>:
 
         # Optional: outgoing dependencies on service or repository methods.
-        calls: [<method_id>]
+        calls: [<container_name>.<class_name>.<method_name>]
 
         # Router methods only; the presence of http identifies a route.
         http:
@@ -63,19 +63,18 @@ classes:
         # Optional: all parameters are inputs.
         parameters:
           <parameter_name>:
-            type: <primitive_type_or_entity_id>
+            type: <primitive_type_or_qualified_entity_name>
             multiplicity: "1" # "1" or "0..1".
 
         # Optional: omit when there is no return parameter.
         returns:
-          type: <primitive_type_or_entity_id>
+          type: <primitive_type_or_qualified_entity_name>
           multiplicity: "0..1" # "1", "0..1", or "0..*".
 
   # Entities belong to database containers and have no methods.
-  <entity_id>:
-    name: <entity_name>
+  <database_container_name>.<entity_name>:
     kind: entity
-    container: <database_container_id>
+    container: <database_container_name>
 
     attributes:
       <attribute_name>:
@@ -86,9 +85,9 @@ classes:
     # Optional: declare each association once, under the entity holding the FK.
     # This placement does not prescribe ownership in the source UML model.
     associations:
-      <association_id>:
+      <reference_role_name>:
         role: <reference_role_name>
-        target: <referenced_entity_id>
+        target: <qualified_referenced_entity_name>
         multiplicity: "1" # "1" for NOT NULL; "0..1" for nullable.
 
         inverse:

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="uml-to-yaml" default="build" basedir=".">
+    <!-- Override these properties with ant -Dname=value. No downloads are needed. -->
+    <property name="epsilon.plugins"
+              location="${user.home}/Applications/papyrus-7.1/Papyrus/plugins"/>
+    <property name="model.file" location="MicroServiceModels/OrderMicroserviceDemo.uml"/>
+    <property name="evl.file" location="MicroservicesProfile/validation/microservices.evl"/>
+    <property name="egl.file" location="MicroservicesProfile/transformations/uml_to_YAML.egl"/>
+    <property name="output.file" location="output/system.yaml"/>
+    <property name="fail.on.warnings" value="true"/>
+    <property name="runtime.dir" location=".build/epsilon"/>
+
+    <target name="setup">
+        <!-- Eclipse packages the Ant tasks in a nested jar; unpack that jar only. -->
+        <mkdir dir="${runtime.dir}"/>
+        <unzip dest="${runtime.dir}">
+            <fileset dir="${epsilon.plugins}" includes="org.eclipse.epsilon.workflow_*.jar"/>
+            <patternset includes="lib/org.eclipse.epsilon.workflow.jar"/>
+        </unzip>
+        <path id="epsilon.classpath">
+            <pathelement location="${runtime.dir}/lib/org.eclipse.epsilon.workflow.jar"/>
+            <fileset dir="${epsilon.plugins}" excludes="*.source_*.jar">
+                <include name="org.eclipse.epsilon.*.jar"/>
+                <include name="org.eclipse.emf.*.jar"/>
+                <include name="org.eclipse.uml2.*.jar"/>
+                <include name="org.antlr.runtime_*.jar"/>
+                <include name="org.eclipse.core.*.jar"/>
+                <include name="org.eclipse.equinox.*.jar"/>
+                <include name="org.eclipse.osgi_*.jar"/>
+                <include name="org.osgi.*.jar"/>
+                <include name="com.google.guava*.jar"/>
+                <include name="org.apache.commons.*.jar"/>
+            </fileset>
+        </path>
+        <taskdef name="epsilon.loadModel" classname="org.eclipse.epsilon.workflow.tasks.LoadModelTask"
+                 classpathref="epsilon.classpath" loaderref="epsilon.loader"/>
+        <taskdef name="epsilon.evl" classname="org.eclipse.epsilon.workflow.tasks.EvlTask"
+                 classpathref="epsilon.classpath" loaderref="epsilon.loader"/>
+        <taskdef name="epsilon.egl" classname="org.eclipse.epsilon.workflow.tasks.EglTask"
+                 classpathref="epsilon.classpath" loaderref="epsilon.loader"/>
+        <taskdef name="epsilon.disposeModels" classname="org.eclipse.epsilon.workflow.tasks.DisposeModelsTask"
+                 classpathref="epsilon.classpath" loaderref="epsilon.loader"/>
+        <taskdef name="epsilon.java.executeStaticMethod"
+                 classname="org.eclipse.epsilon.workflow.tasks.ExecuteStaticMethodTask"
+                 classpathref="epsilon.classpath" loaderref="epsilon.loader"/>
+        <!-- Register standard UML library pathmaps normally supplied by Eclipse. -->
+        <epsilon.java.executeStaticMethod javaClass="org.eclipse.uml2.uml.resources.util.UMLResourcesUtil"
+                                          method="initGlobalRegistries"/>
+    </target>
+
+    <target name="load-model" depends="setup">
+        <echo message="Loading UML: ${model.file}"/>
+        <epsilon.loadModel name="Model" impl="org.eclipse.epsilon.emc.uml.UmlModel">
+            <parameter name="modelFile" value="${model.file}"/>
+            <parameter name="readOnLoad" value="true"/>
+            <parameter name="storeOnDisposal" value="false"/>
+            <parameter name="expand" value="true"/>
+        </epsilon.loadModel>
+    </target>
+
+    <target name="validate" depends="load-model">
+        <echo message="Running EVL validation..."/>
+        <epsilon.evl src="${evl.file}" failOnErrors="true" failOnWarnings="${fail.on.warnings}">
+            <model ref="Model"/>
+        </epsilon.evl>
+    </target>
+
+    <target name="generate-yaml" depends="validate">
+        <echo message="Generating YAML: ${output.file}"/>
+        <dirname property="output.dir" file="${output.file}"/>
+        <basename property="output.name" file="${output.file}"/>
+        <mkdir dir="${output.dir}"/>
+        <epsilon.egl src="${egl.file}" outputRoot="${output.dir}" target="${output.name}">
+            <model ref="Model"/>
+        </epsilon.egl>
+        <epsilon.disposeModels/>
+        <echo message="YAML generation completed successfully."/>
+    </target>
+
+    <target name="build" depends="generate-yaml"/>
+</project>

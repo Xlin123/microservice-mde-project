@@ -1,0 +1,173 @@
+version: "1.0"
+
+model:
+  name: "OrderMicroserviceDemo"
+
+containers:
+  "OrderApplication":
+    kind: application
+    ports:
+      host: 1000
+      container: 8080
+    depends_on: ["OrderDatabase"]
+  "OrderDatabase":
+    kind: database
+    ports:
+      host: 5433
+      container: 5432
+    database: "orders_db"
+    volume: "orders_pgdata"
+
+classes:
+  "OrderApplication.CustomerRepository":
+    kind: repository
+    container: "OrderApplication"
+    depends_on: ["OrderDatabase.Customer"]
+    methods:
+      "find_customer":
+        parameters:
+          "customer_id":
+            type: "Integer"
+            multiplicity: "1"
+        returns:
+          type: "OrderDatabase.Customer"
+          multiplicity: "0..1"
+  "OrderApplication.CustomerRouter":
+    kind: router
+    container: "OrderApplication"
+    depends_on: ["OrderApplication.CustomerRepository"]
+    prefix: "/customers"
+    methods:
+      "get_customer":
+        calls: ["OrderApplication.CustomerRepository.find_customer"]
+        http:
+          method: "GET"
+          path: "/{customer_id}"
+        parameters:
+          "customer_id":
+            type: "Integer"
+            multiplicity: "1"
+        returns:
+          type: "OrderDatabase.Customer"
+          multiplicity: "0..1"
+  "OrderApplication.OrderRepostory":
+    kind: repository
+    container: "OrderApplication"
+    depends_on: ["OrderDatabase.Order"]
+    methods:
+      "find_order":
+        parameters:
+          "order_id":
+            type: "Integer"
+            multiplicity: "1"
+        returns:
+          type: "OrderDatabase.Order"
+          multiplicity: "0..1"
+      "save_order":
+        parameters:
+          "customer_id":
+            type: "Integer"
+            multiplicity: "1"
+        returns:
+          type: "OrderDatabase.Order"
+          multiplicity: "1"
+  "OrderApplication.OrderRouter":
+    kind: router
+    container: "OrderApplication"
+    depends_on: ["OrderApplication.OrderService"]
+    prefix: "/orders"
+    methods:
+      "get_order":
+        calls: ["OrderApplication.OrderService.get_order"]
+        http:
+          method: "GET"
+          path: "/{order_id}"
+        parameters:
+          "order_id":
+            type: "Integer"
+            multiplicity: "1"
+        returns:
+          type: "OrderDatabase.Order"
+          multiplicity: "0..1"
+      "create_order":
+        calls: ["OrderApplication.OrderService.create_order"]
+        http:
+          method: "POST"
+          path: "/"
+        parameters:
+          "customer_id":
+            type: "Integer"
+            multiplicity: "1"
+          "total":
+            type: "Real"
+            multiplicity: "1"
+        returns:
+          type: "OrderDatabase.Order"
+          multiplicity: "1"
+  "OrderApplication.OrderService":
+    kind: service
+    container: "OrderApplication"
+    depends_on: ["OrderApplication.OrderRepostory", "OrderApplication.PricingService"]
+    methods:
+      "get_order":
+        calls: ["OrderApplication.OrderRepostory.find_order"]
+        parameters:
+          "order_id":
+            type: "Integer"
+            multiplicity: "1"
+          "result":
+            type: "OrderDatabase.Order"
+            multiplicity: "0..1"
+      "create_order":
+        calls: ["OrderApplication.OrderRepostory.save_order", "OrderApplication.PricingService.calculate_total"]
+        parameters:
+          "customer_id":
+            type: "Integer"
+            multiplicity: "1"
+        returns:
+          type: "OrderDatabase.Order"
+          multiplicity: "1"
+  "OrderApplication.PricingService":
+    kind: service
+    container: "OrderApplication"
+    methods:
+      "calculate_total":
+        parameters:
+          "total":
+            type: "Real"
+            multiplicity: "1"
+        returns:
+          type: "Real"
+          multiplicity: "1"
+  "OrderDatabase.Customer":
+    kind: entity
+    container: "OrderDatabase"
+    attributes:
+      "id":
+        type: "Integer"
+        multiplicity: "1"
+        primary_key: true
+      "name":
+        type: "String"
+        multiplicity: "1"
+        primary_key: false
+  "OrderDatabase.Order":
+    kind: entity
+    container: "OrderDatabase"
+    attributes:
+      "id":
+        type: "Integer"
+        multiplicity: "1"
+        primary_key: true
+      "total":
+        type: "Real"
+        multiplicity: "1"
+        primary_key: false
+    associations:
+      "customer":
+        role: "customer"
+        target: "OrderDatabase.Customer"
+        multiplicity: "1"
+        inverse:
+          role: "orders"
+          multiplicity: "0..*"
