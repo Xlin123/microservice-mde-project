@@ -9,16 +9,16 @@
         <ownedAttribute xmi:type="uml:Property" xmi:id="_KAjQYOUbEfGicI0OkJ6D7g" name="id" isID="true">
           <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#Integer"/>
         </ownedAttribute>
-        <ownedAttribute xmi:type="uml:Property" xmi:id="_gSLfYOUbEfGicI0OkJ6D7g" name="name">
-          <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#String"/>
+        <ownedAttribute xmi:type="uml:Property" xmi:id="_gSLfYOUbEfGicI0OkJ6D7g" name="total">
+          <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#Real"/>
         </ownedAttribute>
       </packagedElement>
       <packagedElement xmi:type="uml:Class" xmi:id="_BZBMMORSEfGtPdePy1LCEg" name="Customer">
         <ownedAttribute xmi:type="uml:Property" xmi:id="_mTqgsOUbEfGicI0OkJ6D7g" name="id" isID="true">
           <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#Integer"/>
         </ownedAttribute>
-        <ownedAttribute xmi:type="uml:Property" xmi:id="_uzDu4OUbEfGicI0OkJ6D7g" name="total">
-          <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#Real"/>
+        <ownedAttribute xmi:type="uml:Property" xmi:id="_uzDu4OUbEfGicI0OkJ6D7g" name="name">
+          <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#String"/>
         </ownedAttribute>
       </packagedElement>
     </packagedElement>
@@ -135,8 +135,11 @@
       <eAnnotations xmi:type="ecore:EAnnotation" xmi:id="_zl5y0OUbEfGicI0OkJ6D7g" source="org.eclipse.papyrus">
         <details xmi:type="ecore:EStringToStringMapEntry" xmi:id="_zl6Z4OUbEfGicI0OkJ6D7g" key="nature" value="UML_Nature"/>
       </eAnnotations>
+      <ownedEnd xmi:type="uml:Property" xmi:id="_zl-EQOUbEfGicI0OkJ6D7g" name="orders" type="_--6hQORREfGtPdePy1LCEg" association="_zl2IcOUbEfGicI0OkJ6D7g">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="_-K_gkOzOEfGB8d10jH9-5A" name="LiteralInteger1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_-LPYMOzOEfGB8d10jH9-5A" name="LiteralUnlimitedNatural1" value="*"/>
+      </ownedEnd>
       <ownedEnd xmi:type="uml:Property" xmi:id="_zl7oAOUbEfGicI0OkJ6D7g" name="customer" type="_BZBMMORSEfGtPdePy1LCEg" association="_zl2IcOUbEfGicI0OkJ6D7g"/>
-      <ownedEnd xmi:type="uml:Property" xmi:id="_zl-EQOUbEfGicI0OkJ6D7g" name="order" type="_--6hQORREfGtPdePy1LCEg" association="_zl2IcOUbEfGicI0OkJ6D7g"/>
     </packagedElement>
     <packagedElement xmi:type="uml:AssociationClass" xmi:id="_9WxP8OUbEfGicI0OkJ6D7g"/>
     <profileApplication xmi:type="uml:ProfileApplication" xmi:id="_LyfBwORPEfGtPdePy1LCEg">
