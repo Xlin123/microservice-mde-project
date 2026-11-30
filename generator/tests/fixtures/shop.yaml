@@ -1,0 +1,177 @@
+# One application and one database, matching the Background of
+# docs/python-generator/generator.feature.
+version: "1.0"
+
+model:
+  name: shop
+
+containers:
+  order_service:
+    name: order-service
+    kind: application
+    ports:
+      host: 8001
+      container: 8080
+    depends_on: [orders_db]
+
+  orders_db:
+    name: orders-db
+    kind: database
+    ports:
+      host: 5433
+      container: 5432
+    database: orders
+    volume: orders-db-data
+
+classes:
+  orders_router:
+    name: OrdersRouter
+    kind: router
+    container: order_service
+    depends_on: [order_service_class]
+    prefix: /orders
+    methods:
+      orders_router_list:
+        name: listOrders
+        calls: [order_service_list]
+        http:
+          method: GET
+          path: /
+        returns:
+          type: order
+          multiplicity: "0..*"
+      orders_router_get:
+        name: getOrder
+        calls: [order_service_get]
+        http:
+          method: GET
+          path: /{order_id}
+        parameters:
+          order_id:
+            type: Integer
+        returns:
+          type: order
+      orders_router_create:
+        name: createOrder
+        calls: [order_service_create]
+        http:
+          method: POST
+          path: /
+        parameters:
+          customer_id:
+            type: Integer
+        returns:
+          type: order
+      orders_router_delete:
+        name: deleteOrder
+        calls: [order_service_delete]
+        http:
+          method: DELETE
+          path: /{order_id}
+        parameters:
+          order_id:
+            type: Integer
+
+  order_service_class:
+    name: OrderService
+    kind: service
+    container: order_service
+    depends_on: [order_repository]
+    methods:
+      order_service_list:
+        name: listOrders
+        calls: [order_repository_find_all]
+        parameters:
+          status:
+            type: String
+            multiplicity: "0..1"
+        returns:
+          type: order
+          multiplicity: "0..*"
+      order_service_get:
+        name: getOrder
+        calls: [order_repository_find]
+        parameters:
+          order_id:
+            type: Integer
+        returns:
+          type: order
+      order_service_create:
+        name: createOrder
+        calls: [order_repository_save]
+        parameters:
+          customer_id:
+            type: Integer
+        returns:
+          type: order
+      order_service_delete:
+        name: deleteOrder
+        calls: [order_repository_delete]
+        parameters:
+          order_id:
+            type: Integer
+
+  order_repository:
+    name: OrderRepository
+    kind: repository
+    container: order_service
+    depends_on: [order, customer]
+    methods:
+      order_repository_find_all:
+        name: findAll
+        returns:
+          type: order
+          multiplicity: "0..*"
+      order_repository_find:
+        name: find
+        parameters:
+          order_id:
+            type: Integer
+        returns:
+          type: order
+          multiplicity: "0..1"
+      order_repository_save:
+        name: save
+        parameters:
+          customer_id:
+            type: Integer
+        returns:
+          type: order
+      order_repository_delete:
+        name: delete
+        parameters:
+          order_id:
+            type: Integer
+
+  customer:
+    name: Customer
+    kind: entity
+    container: orders_db
+    attributes:
+      id:
+        type: Integer
+        primary_key: true
+      email:
+        type: String
+      nickname:
+        type: String
+        multiplicity: "0..1"
+
+  order:
+    name: Order
+    kind: entity
+    container: orders_db
+    attributes:
+      id:
+        type: Integer
+        primary_key: true
+      status:
+        type: String
+    associations:
+      order_customer:
+        role: customer
+        target: customer
+        multiplicity: "1"
+        inverse:
+          role: orders
+          multiplicity: "0..*"

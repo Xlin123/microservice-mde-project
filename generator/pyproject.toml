@@ -1,0 +1,36 @@
+[project]
+name = "microservice-generator"
+version = "0.1.0"
+description = "Generate FastAPI and SQLAlchemy microservices from the system YAML IR"
+authors = [
+    { name = "Xlin123", email = "xavier.li.1332@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "pyyaml>=6.0.4",
+]
+
+[project.scripts]
+microservice-generator = "microservice_generator.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
