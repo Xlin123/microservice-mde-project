@@ -1,13 +1,4 @@
 [%
-// Input: one application UML Model, already accepted by microservices.evl.
-// In Eclipse: Run As > EGL Transformation; add the same UML model as EVL,
-// using the UML model driver; the input model name can be chosen freely,
-// enable Read on load, disable Store on disposal, and choose a YAML output file.
-// This template renders one document. The caller controls validation and output.
-// Keys and references use container.class.method namespaces; UML is never modified.
-// Method keys are local names; dots and backslashes within name segments are escaped.
-// Parameter defaults, when present, use an optional typed `default` mapping.
-
 // Discover UML Model elements without tying the template to a launch model name.
 var roots = Element.all.select(e | e.eClass().name = 'Model' and e.isSystemModel());
 if (roots.size() <> 1) {
