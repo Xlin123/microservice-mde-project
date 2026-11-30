@@ -125,6 +125,13 @@ class Method:
     calls: tuple[str, ...]
     http: Http | None
 
+    def entity_ids(self) -> set[str]:
+        """Ids of the entities this method takes or returns."""
+        types = [parameter.type for parameter in self.parameters]
+        if self.returns:
+            types.append(self.returns.type)
+        return {type_ref.entity_id for type_ref in types if isinstance(type_ref, EntityRef)}
+
 
 @dataclass(frozen=True)
 class Router:
@@ -201,6 +208,19 @@ class Entity:
 
 
 @dataclass(frozen=True)
+class ForeignKey:
+    """The column an association generates on its owning entity (SQL-03 to SQL-06).
+
+    `name` is `<role>_<target primary key>`; `type` is the target primary key's type.
+    """
+
+    name: str
+    type: Primitive
+    multiplicity: Multiplicity
+    association: Association
+
+
+@dataclass(frozen=True)
 class System:
     """The whole validated system model."""
 
@@ -226,3 +246,21 @@ class System:
     def entities_of(self, application: ApplicationContainer) -> tuple[Entity, ...]:
         """Entities of every database the application depends on."""
         return tuple(entity for entity in self.entities if entity.container_id in application.database_ids)
+
+    def entity(self, entity_id: str) -> Entity:
+        return next(entity for entity in self.entities if entity.id == entity_id)
+
+    def foreign_keys(self, entity: Entity) -> tuple[ForeignKey, ...]:
+        """The foreign-key columns `entity` holds, in association order."""
+        keys = []
+        for association in entity.associations:
+            target_key = self.entity(association.target_id).primary_key
+            keys.append(
+                ForeignKey(
+                    f'{association.role}_{target_key.name}',
+                    target_key.type,
+                    association.multiplicity,
+                    association,
+                )
+            )
+        return tuple(keys)

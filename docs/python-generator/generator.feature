@@ -43,9 +43,8 @@ Feature: Generate FastAPI and SQLAlchemy microservices from the YAML IR
       And "out" contains exactly one service directory, "order_service"
       And "out/order_service" contains the packages "app", "routers", "schemas", "services", "repositories" and "db"
 
-    @needs-decision
     Scenario: Directory and package names are derived from container names
-      # Proposed: kebab-case container names become snake_case Python package names.
+      # Decided: decisions.md 8.
       Given the application container is named "order-service"
       When I run the generator
       Then its service directory is named "order_service"
@@ -220,27 +219,23 @@ Feature: Generate FastAPI and SQLAlchemy microservices from the YAML IR
       Then the handler for "getOrder" takes "order_id: int" as a path parameter
       And a request to "/orders/abc" is rejected with status 422
 
-    @needs-decision
     Scenario: The base route keeps the literal prefix-plus-path URL (CON-39)
-      # Proposed: "/orders" + "/" is served at "/orders/" with no implicit
-      # redirect from "/orders", so the URL matches the model exactly.
+      # Decided: decisions.md 12.
       When I request "GET /orders"
       Then the response is not a redirect to "/orders/"
 
-    @needs-decision
     Scenario: Fixed segments are registered before parameterised ones
-      # Section 6, "Route registration order".
+      # Decided: decisions.md 13.
       Given "OrdersRouter" also has the route "GET /latest"
       When I run the generator
       Then "GET /orders/latest" is registered before "GET /orders/{order_id}"
       And a request to "/orders/latest" reaches the "latest" handler
 
-    @needs-decision
     Scenario: Non-path inputs are placed in the request
-      # Section 6, "Python/API generation". Proposed: primitive non-path inputs are
-      # query parameters; entity inputs are the JSON body.
+      # Decided: decisions.md 14.
       When I run the generator
       Then "createOrder" takes "customer_id" as a required query parameter
+      And a route with an "Order" input takes it as the required JSON body
 
     Scenario: Module and handler names follow Python conventions
       When I run the generator
@@ -252,20 +247,19 @@ Feature: Generate FastAPI and SQLAlchemy microservices from the YAML IR
 
     Scenario: Entity returns use a response schema, not the ORM model
       When I run the generator
-      Then "order_service.schemas" defines a Pydantic model "OrderRead"
-      And "OrderRead" has one field per scalar column of "Order" with the mapped Python type
-      And the "getOrder" route declares "OrderRead" as its response model
+      Then "order_service.schemas.entities" defines a Pydantic model "OrderSchema"
+      And "OrderSchema" has one field per scalar column of "Order" with the mapped Python type
+      And the "getOrder" route declares "OrderSchema" as its response model
 
     Scenario: Collection returns are lists (CON-52)
       When I run the generator
-      Then the "listOrders" route declares "list[OrderRead]" as its response model
+      Then the "listOrders" route declares "list[OrderSchema]" as its response model
 
-    @needs-decision
     Scenario: Relationships are represented by foreign-key values, not nested objects
-      # Section 6, "Python/API generation". Proposed: no nested expansion, per 5.10.
+      # Decided: decisions.md 15.
       When I run the generator
-      Then "OrderRead" has the field "customer_id: int"
-      And "OrderRead" has no field "customer"
+      Then "OrderSchema" has the field "customer_id: int"
+      And "OrderSchema" has no field "customer"
 
     @needs-decision
     Scenario Outline: Return multiplicity selects the HTTP response
