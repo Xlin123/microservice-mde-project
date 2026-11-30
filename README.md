@@ -1,5 +1,21 @@
 # microservice-mde-project
 
+## Generating the Python services
+
+`generator/` turns a system IR file (format: `documentation/generalized-system-schema.yaml`)
+into one Python package per application container. It needs [uv](https://docs.astral.sh/uv/).
+
+```bash
+cd generator
+uv run microservice-generator tests/fixtures/shop.yaml out
+uv run pytest
+```
+
+The output directory must not exist or must be empty. Nothing is written if the IR is
+invalid; the error names the offending IR location and, where relevant, its CON-xx rule.
+Acceptance criteria are in `docs/python-generator/generator.feature`, decisions in
+`docs/python-generator/decisions.md`.
+
 ## Running the EVL validation
 
 The canonical rules in `validation/microservices.evl` implement CON-01 through
