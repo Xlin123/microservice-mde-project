@@ -262,7 +262,6 @@ def _check_entities(system: System) -> None:
     for entity in system.entities:
         _check_primary_key(entity)
     for entity in system.entities:
-        foreign_keys = []
         for association in entity.associations:
             location = f'{_class_location(entity.id)}.associations.{association.id}'
             target = entities.get(association.target_id)
@@ -272,8 +271,7 @@ def _check_entities(system: System) -> None:
                 raise IRError(f'{location}.target', 'associated entities must share a database (CON-43)')
             properties[entity.id].append(association.role)
             properties[target.id].append(association.inverse_role)
-            foreign_keys.append(f'{association.role}_{target.primary_key.name}')
-        columns = [attribute.name for attribute in entity.attributes] + foreign_keys
+        columns = [a.name for a in entity.attributes] + [key.name for key in system.foreign_keys(entity)]
         for column in _duplicates(columns):
             raise IRError(
                 _class_location(entity.id),

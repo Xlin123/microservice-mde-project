@@ -11,6 +11,15 @@ uv run microservice-generator tests/fixtures/shop.yaml out
 uv run pytest
 ```
 
+Serve a generated application and open http://127.0.0.1:8000/docs:
+
+```bash
+uv run --no-project --with fastapi --with uvicorn \
+    uvicorn order_service.app.main:app --app-dir out
+```
+
+Routes answer 501 until their service methods are implemented.
+
 The output directory must not exist or must be empty. Nothing is written if the IR is
 invalid; the error names the offending IR location and, where relevant, its CON-xx rule.
 Acceptance criteria are in `docs/python-generator/generator.feature`, decisions in

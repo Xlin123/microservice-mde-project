@@ -15,6 +15,12 @@
 | 9 | Database containers get no package. Their entities are generated inside each application that depends on them. | The database is a PostgreSQL container, not Python code. |
 | 10 | Output goes to a directory that must not exist or must be empty. Files are staged in a sibling temporary directory and moved in with one `rename`. | Failure leaves nothing behind, and existing content is never overwritten. |
 | 11 | The output directory is created with mode `0700` (from `mkdtemp`). | Least privilege; widen with `chmod` if the output is shared. |
+| 12 | The app is created with `redirect_slashes=False`, so `/orders` + `/` is served at `/orders/` only. | The served URL matches the modelled prefix plus path exactly (CON-39). |
+| 13 | Within a router, routes are registered with fixed segments before placeholders at the first differing segment; otherwise model order is kept. | Starlette matches in registration order, so `/{order_id}` would otherwise capture `/latest`. |
+| 14 | Path placeholders are path parameters, other primitive inputs are query parameters, and entity inputs are the JSON body. Optional inputs default to `None`. | Primitive inputs fit in a URL; entities do not. |
+| 15 | Each entity gets one Pydantic schema, `<Entity>Schema`, used for both request and response bodies. It holds scalar columns and foreign-key columns, never nested related objects. | Primary keys are application-supplied (pending Section 6), so input and output shapes are the same. One schema avoids two copies that could drift. |
+| 16 | A route without a return answers 204. Until #14 wires handlers to services, every handler raises a 501 naming its model operation. | A stub must not pretend to succeed. |
+| 17 | Handlers are keyword-only functions named in snake_case, e.g. `getOrder` → `get_order`. Names that collide after conversion, become keywords, or shadow the module's own globals (`fastapi`, `schemas`, `router`, `not_implemented`) are errors. Columns that would shadow `pydantic.BaseModel` attributes are errors too. | Keyword-only parameters keep the model's order when optional inputs precede required ones; collisions must fail rather than silently merge two routes. |
 
 ## Open
 
