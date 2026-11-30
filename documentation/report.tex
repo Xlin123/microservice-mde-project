@@ -1,0 +1,335 @@
+% CPS865 Project Proposal
+\documentclass[sigconf,nonacm]{acmart}
+
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{soul}
+
+\settopmatter{printacmref=false}
+
+% ============================================
+% Code Listing Formatting
+% ============================================
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    frame=single
+}
+
+% ============================================
+% Bibliography File
+% ============================================
+
+\begin{filecontents*}[overwrite]{cps865_refs.bib}
+
+% Model / implementation consistency
+@article{murphy2001,
+  author = {Murphy, Gail C. and Notkin, David and Sullivan, Kevin J.},
+  title = {Software Reflexion Models: Bridging the Gap between Design and Implementation},
+  journal = {IEEE Transactions on Software Engineering},
+  volume = {27},
+  number = {4},
+  pages = {364--380},
+  year = {2001},
+  doi = {10.1109/32.917525}
+}
+
+@misc{papyrus,
+  author = {{Eclipse Foundation}},
+  title = {{Eclipse Papyrus}: UML Modeling Environment},
+  url = {https://eclipse.dev/papyrus/documentation.html},
+  note = {Official documentation. Accessed: 2026-10-28}
+}
+
+@inproceedings{egl2008,
+  author = {Rose, Louis M. and Paige, Richard F.
+            and Kolovos, Dimitrios S. and Polack, Fiona A. C.},
+  title = {The Epsilon Generation Language},
+  booktitle = {Model Driven Architecture -- Foundations
+               and Applications (ECMDA-FA 2008)},
+  series = {Lecture Notes in Computer Science},
+  volume = {5095},
+  pages = {1--16},
+  publisher = {Springer},
+  year = {2008},
+  doi = {10.1007/978-3-540-69100-6_1}
+}
+
+@inproceedings{evl2008,
+  author = {Kolovos, Dimitrios S. and Paige, Richard F.
+            and Polack, Fiona A. C.},
+  title = {Detecting and Repairing Inconsistencies
+           across Heterogeneous Models},
+  booktitle = {Proceedings of the First International
+               Conference on Software Testing,
+               Verification and Validation (ICST 2008)},
+  pages = {356--364},
+  publisher = {IEEE},
+  year = {2008},
+  doi = {10.1109/ICST.2008.23}
+}
+
+@misc{epsilonEGL,
+  author = {{Eclipse Foundation}},
+  title = {{Epsilon Generation Language (EGL)}:
+           Code Generation},
+  url = {https://eclipse.dev/epsilon/doc/egl/},
+  note = {Official documentation. Accessed: 2026-10-28}
+}
+
+@misc{epsilonEVL,
+  author = {{Eclipse Foundation}},
+  title = {{Epsilon Validation Language (EVL)}:
+           Model Validation},
+  url = {https://eclipse.dev/epsilon/doc/evl/},
+  note = {Official documentation. Accessed: 2026-10-28}
+}
+
+@techreport{ocl2014,
+  author = {{Object Management Group}},
+  title = {{Object Constraint Language (OCL)},
+           Version 2.4},
+  institution = {Object Management Group},
+  number = {formal/2014-02-03},
+  year = {2014},
+  url = {https://www.omg.org/spec/OCL/2.4/}
+}
+
+
+% FastAPI
+@misc{fastapi,
+  author = {Sebastián Ramírez},
+  title = {{FastAPI}: Official Documentation},
+  url = {https://fastapi.tiangolo.com/},
+  note = {Accessed: 2026-10-28}
+}
+
+% SQLAlchemy ORM
+@misc{sqlalchemy,
+  author = {{SQLAlchemy Project}},
+  title = {{SQLAlchemy 2.0 ORM Documentation}},
+  url = {https://docs.sqlalchemy.org/en/20/orm/},
+  note = {Accessed: 2026-10-28}
+}
+
+% Dockerfile Reference
+@misc{dockerfile,
+  author = {{Docker Inc.}},
+  title = {{Dockerfile Reference}},
+  url = {https://docs.docker.com/reference/dockerfile/},
+  note = {Accessed: 2026-10-28}
+}
+
+% Docker Compose Specification
+@misc{dockercompose,
+  author = {{Docker Inc.}},
+  title = {{Compose File Reference}},
+  url = {https://docs.docker.com/reference/compose-file/},
+  note = {Accessed: 2026-10-28}
+}
+
+% PyYAML
+@misc{pyyaml,
+  author = {{PyYAML Contributors}},
+  title = {{PyYAML}: YAML Parser and Emitter for Python},
+  url = {https://yaml.com/projects/pyyaml/},
+  note = {Accessed: 2026-10-28}
+}
+
+% Jinja2
+@misc{jinja2,
+  author = {{Pallets Projects}},
+  title = {{Jinja}: Template Engine Documentation},
+  url = {https://jinja.palletsprojects.com/en/stable/},
+  note = {Accessed: 2026-10-28}
+}
+
+\end{filecontents*}
+
+% ============================================
+% Document Information
+% ============================================
+
+\title{CPS865 Project Proposal}
+\subtitle{Model-Driven Generation of Containerized Microservice Applications}
+
+\author{Hunter Huchenski}
+\email{hunter.huchenski@torontomu.ca}
+\affiliation{%
+  \institution{Toronto Metropolitan University}
+  \city{Toronto}
+  \country{Canada}
+}
+\author{Xavier Lin}
+\email{xavier.lin@torontomu.ca}
+\affiliation{%
+  \institution{Toronto Metropolitan University}
+  \city{Toronto}
+  \country{Canada}
+}
+
+\renewcommand{\shortauthors}{Huchenski}
+
+\begin{document}
+\maketitle
+
+% ============================================
+% Project Goal
+% ============================================
+
+\section{Project Goal}
+
+An issue with code maintainability is ensuring that consistency is maintained between architecture diagrams and actual code. Actual implementations and architecture documentation can diverge as systems evolve. \cite{murphy2001} The goal of this project is to take UML diagrams representing a backend system with microservices (database service, application routers etc) and generating python application scaffolding, typed service interfaces and docker deployment configurations. This approach allows code to follow directly from models, creating a strong relationship between designed architecture and the code artifacts that represent them.
+
+% ============================================
+% Proposed Approach
+% ============================================
+
+\section{Proposed Approach}
+
+\subsection{UML Mappings and Docker Class Extension}
+
+The first task is validating user UML diagrams. \hl{The choice diagrams for this project will be UML component diagrams, UML class diagrams and UML profile diagrams. The component diagrams can be used for modeling API contracts, dependencies and interfaces for business logic components. The class diagram is a good choice for modeling data classes in an application and thus will be used for this purpose. The profile diagrams will be used for extending a class or component diagram wherever we need to capture behavior in an extended diagram. Our initial assumptions are that Docker containers are a good choice to use a profile diagrams to extend component diagrams to fit the specifications required of containerized services. In addition to this shared components such as interfaces can be used to model abstract operations for reusable subclasses or components. The exact specified use of interfaces will need to be investigated further based on what is feasible for the system.}
+The UML diagramming tool that will be used is Eclipse Papyrus \cite{papyrus}, an open source UML tool with extensive support being as it is apart of the EMF. Papyrus is flexible enough to allow us to adapt and extend whatever we need if the requirements of the project change.
+
+The proposed UML element mappings are provided in Appendix~\ref{app:mappings}.
+
+\subsection{Eclipse Epsilon and YAML Metadata DSL}
+
+A tool we will use extensively in our approach is Eclipse Epsilon. Epsilon is a suite of model based engineering tools that will enable us to validate our models and perform transformations. The model we create in papyrus can be exported as XML which can be passed into EVL (Epsilon Validation Language) \cite{epsilonEVL,evl2008} to validate the model against our constraints. EVL will allow us to establish preconditions that make our transformation predictable and reliable. Examples include ensuring ports are correct for containers, ensuring that primary keys exist for persistent data classes as well as ensuring that operations have typed parameters. If the validation passes then we will use EGL (Epsilon Code Generator) \cite{epsilonEGL,egl2008} to turn a raw XML representation of a UML model into a formatted YAML file. The YAML file is part of a DSL that will be created to represent a microservice by defining metadata related to the microservice. The YAML file will define abstract interfaces with types as well as all layers required of the application. This will include but is not limited to defining a data schema for a database table, defining an api contract, the type of request it makes and its data shape as well as the overarching docker metadata for the microservice.
+
+\hl{The YAML exists to be able to create a readable metadata file representing the system. Runnable code artifacts could be generated without this step but our specification allows for modularity for different code generators using the same structured metadata file.}
+
+An example of a possible output is provided in Appendix~\ref{app:yaml}.
+
+\subsection{Python Code generation}
+
+The final step of the process is running a python script that takes the YAML file as input and outputs python FastAPI \cite{fastapi} code artifacts and docker configuration files representing the system. Data classes are fully generated and represent SQLAlchemy models \cite{sqlalchemy} to be used with a database. FastAPI routing is generated using conventional code structures, and API contracts are fully generated with type structures. For arbitrary business logic that is not in the static models we generate abstract methods as placeholders for users to fill in. Dockerfiles and compose files \cite{dockerfile,dockercompose} are also fully generated and will be runnable.
+
+\hl{The use of a script allows us more flexibility with how we want to generate code. It also allows us to explore with code generators and creating our own version of one using our own defined input metadata file.} 
+
+% ============================================
+% Expected Challenges and Outcomes
+% ============================================
+
+\section{Expected Challenges and Outcomes}
+
+Some of the main challenges foreseen with completing this system is balancing constraining user action while being flexible. Definitions need to be sufficient enough to reduce ambiguity, and relying on static models makes it hard to fully generate a system with dynamic behavior. Another challenge is avoiding overwriting work when a developer fills in functions or changes code. \hl{A simple design idea could be separating directories for code that can be safely regenerated and code that should not be regenerated such as filled in method stubs for the abstract classes we generate.} Some success criteria is invalidating incorrectly designed models for our system, being able to model at least 3 microservices using papyrus with our conventions and showcasing a runnable compose file with endpoints that are able to be interacted with.
+
+\section{Feedback Responses}
+\hl{Feedback is highlighted, and the only other aspect to respond to is the proposed extension for an intermediate microservice model. This idea is interesting and creates more refined models representing these systems however we feel for a simple working version we want to focus on using existing UML diagrams and components as much as possible. If we have time to create this then we could possibly use the YAML to create a microservice model or just create a M2M transformation from the UML diagrams themselves.}
+% ============================================
+% References
+% ============================================
+
+% Only works cited in the proposal are included.
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{cps865_refs}
+
+% ============================================
+% Appendices
+% ============================================
+
+% Use single-column formatting for the appendices
+\clearpage
+\onecolumn
+\appendix
+
+% ============================================
+% Appendix A
+% ============================================
+
+\section{Proposed UML Model Element Mappings}
+\label{app:mappings}
+
+\begin{table}[htbp]
+    \centering
+    \caption{UML Model Element Mappings}
+    \label{tab:uml-mapping}
+    \begin{tabular}{lll}
+        \toprule
+        UML Element & Interpretation & Generated Artifact \\
+        \midrule
+        Component & Containerized Microservice & Service Directory, Dockerfile \\
+        Interface & REST API Contract & FastAPI Router \\
+        Operation & Service Function & Typed Python Method Stub \\
+        Class & Persistent Data Entity & SQLAlchemy ORM Model \\
+        Property & Entity Attribute & SQLAlchemy Mapped Column \\
+        Association & Entity Relationship & SQLAlchemy Relationship \\
+        Dependency & Service Dependency & YAML Dependency Metadata \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ============================================
+% Appendix B
+% ============================================
+
+\section{Example YAML Metadata}
+\label{app:yaml}
+
+The following example illustrates a possible intermediate YAML representation of an inventory management application.
+
+\begin{lstlisting}[
+    caption={Example Microservice Metadata},
+    label={lst:yaml-example}
+]
+system: InventorySystem
+
+containers:
+  - name: inventory-api
+    docker:
+      base_image: python:3.12-slim
+      container_port: 8000
+      host_port: 8000
+      depends_on: [inventory-db]
+
+    application:
+      framework: FastAPI
+
+      services:
+        - file: services/inventory.py
+          class: InventoryService
+          abstract: true
+          operations:
+            - name: get_product
+              parameters:
+                - name: product_id
+                  type: int
+              returns: Product
+
+      routers:
+        - file: routers/products.py
+          prefix: /products
+          routes:
+            - method: GET
+              path: "/{product_id}"
+              handler: get_product
+              calls: InventoryService.get_product
+
+      data:
+        - file: models/product.py
+          orm: SQLAlchemy
+          class: Product
+          table: products
+          fields:
+            - name: id
+              type: int
+              primary_key: true
+            - name: name
+              type: str
+            - name: quantity
+              type: int
+
+  - name: inventory-db
+    docker:
+      image: postgres:17
+      container_port: 5432
+      volume: inventory_data
+\end{lstlisting}
+
+\end{document}
