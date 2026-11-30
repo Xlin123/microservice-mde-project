@@ -1,0 +1,101 @@
+# Generalized system model template for UML-to-YAML code generation.
+# Replace <...> placeholders with model values; omit sections that do not apply.
+# This is a readable template, not a machine-enforced validation schema.
+#
+# Conventions:
+# - Container, class, and method IDs are globally unique; references use IDs.
+# - Names are model names and may differ from their IDs.
+# - Primitive types: String, Integer, Boolean, Real.
+# - Parameter and return types may also reference an entity ID.
+# - Multiplicities: "1" (required), "0..1" (optional), "0..*" (collection).
+# - Omitted multiplicity means "1"; omitted primary_key means false.
+# - Every entity has exactly one required Integer or String primary key.
+# - depends_on and calls are directed dependencies, not execution sequences.
+# - Retain both class dependencies and method calls for consistency validation.
+
+version: "1.0"
+
+model:
+  name: <system_name>
+
+containers:
+  <container_id>:
+    name: <container_name>
+    kind: <application_or_database>
+
+    ports:
+      host: <host_port>
+      container: <container_port>
+
+    # Optional: application dependencies on database containers.
+    depends_on: [<database_container_id>]
+
+    # Database containers only.
+    database: <database_name>
+    volume: <volume_path>
+
+classes:
+  # Routers, services, and repositories belong to application containers.
+  <class_id>:
+    name: <class_name>
+    kind: <router_or_service_or_repository>
+    container: <application_container_id>
+
+    # Optional: outgoing class dependencies in permitted directions.
+    # Repository dependencies may target entities.
+    depends_on: [<class_or_entity_id>]
+
+    # Routers only: static URL prefix, e.g. /orders.
+    prefix: <url_prefix>
+
+    methods:
+      <method_id>:
+        name: <method_name>
+
+        # Optional: outgoing dependencies on service or repository methods.
+        calls: [<method_id>]
+
+        # Router methods only; the presence of http identifies a route.
+        http:
+          method: <GET_or_POST_or_PUT_or_PATCH_or_DELETE>
+          path: <relative_path>
+
+        # Optional: all parameters are inputs.
+        parameters:
+          <parameter_name>:
+            type: <primitive_type_or_entity_id>
+            multiplicity: "1" # "1" or "0..1".
+
+        # Optional: omit when there is no return parameter.
+        returns:
+          type: <primitive_type_or_entity_id>
+          multiplicity: "0..1" # "1", "0..1", or "0..*".
+
+  # Entities belong to database containers and have no methods.
+  <entity_id>:
+    name: <entity_name>
+    kind: entity
+    container: <database_container_id>
+
+    attributes:
+      <attribute_name>:
+        type: <primitive_type>
+        multiplicity: "1" # "1" or "0..1".
+        primary_key: false # Set true for exactly one required key attribute.
+
+    # Optional: declare each association once, under the entity holding the FK.
+    # This placement does not prescribe ownership in the source UML model.
+    associations:
+      <association_id>:
+        role: <reference_role_name>
+        target: <referenced_entity_id>
+        multiplicity: "1" # "1" for NOT NULL; "0..1" for nullable.
+
+        inverse:
+          role: <collection_role_name>
+          multiplicity: "0..*"
+
+        # Generate <role>_<target_primary_key> on the containing entity.
+        # Its type matches the referenced primary key; ON DELETE is RESTRICT.
+        # Do not also declare this FK as an attribute or repeat the association
+        # under the target entity. The inverse collection adds no scalar column.
