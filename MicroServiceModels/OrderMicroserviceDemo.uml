@@ -120,7 +120,6 @@
       <packagedElement xmi:type="uml:Dependency" xmi:id="_OzTHUOUTEfGicI0OkJ6D7g" client="_qBzDkORQEfGtPdePy1LCEg" supplier="_3jCbAORQEfGtPdePy1LCEg"/>
     </packagedElement>
     <packagedElement xmi:type="uml:Dependency" xmi:id="_JnbQoOUZEfGicI0OkJ6D7g" client="_nbY2cORaEfGtPdePy1LCEg" supplier="_5W4LoORaEfGtPdePy1LCEg"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="_LsdqgOUZEfGicI0OkJ6D7g" client="_5W4LoORaEfGtPdePy1LCEg" supplier="_S-6BoOROEfGtPdePy1LCEg"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="_MuP3oOUZEfGicI0OkJ6D7g" client="_5W4LoORaEfGtPdePy1LCEg" supplier="_1lxRgORaEfGtPdePy1LCEg"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="_VCTYgOUZEfGicI0OkJ6D7g" client="_wlKeYORaEfGtPdePy1LCEg" supplier="_3gX9AORaEfGtPdePy1LCEg"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="_eOFyoOUZEfGicI0OkJ6D7g" client="_1lxRgORaEfGtPdePy1LCEg" supplier="_--6hQORREfGtPdePy1LCEg"/>
@@ -141,7 +140,7 @@
       </ownedEnd>
       <ownedEnd xmi:type="uml:Property" xmi:id="_zl7oAOUbEfGicI0OkJ6D7g" name="customer" type="_BZBMMORSEfGtPdePy1LCEg" association="_zl2IcOUbEfGicI0OkJ6D7g"/>
     </packagedElement>
-    <packagedElement xmi:type="uml:AssociationClass" xmi:id="_9WxP8OUbEfGicI0OkJ6D7g"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="_0p7mwOzeEfGB8d10jH9-5A" client="_5W4LoORaEfGtPdePy1LCEg" supplier="_6tMeUORaEfGtPdePy1LCEg"/>
     <profileApplication xmi:type="uml:ProfileApplication" xmi:id="_LyfBwORPEfGtPdePy1LCEg">
       <eAnnotations xmi:type="ecore:EAnnotation" xmi:id="_LyfBweRPEfGtPdePy1LCEg" source="http://www.eclipse.org/uml2/2.0.0/UML">
         <references xmi:type="ecore:EPackage" href="../MicroservicesProfile/MicroservicesProfile.profile.uml#_YerX0ORgEfGGDt29Q2iLbA"/>
@@ -149,7 +148,7 @@
       <appliedProfile xmi:type="uml:Profile" href="../MicroservicesProfile/MicroservicesProfile.profile.uml#_D47iUN3-EfGlcuXNC_n1HQ"/>
     </profileApplication>
   </uml:Model>
-  <MicroservicesProfile:ApplicationService xmi:id="_1yWggORQEfGtPdePy1LCEg" base_Component="_qBzDkORQEfGtPdePy1LCEg"/>
+  <MicroservicesProfile:ApplicationService xmi:id="_1yWggORQEfGtPdePy1LCEg" hostPort="1000" base_Component="_qBzDkORQEfGtPdePy1LCEg"/>
   <MicroservicesProfile:DatabaseService xmi:id="_6J69sORQEfGtPdePy1LCEg" hostPort="5433" base_Component="_3jCbAORQEfGtPdePy1LCEg" databaseName="orders_db" databaseVolume="orders_pgdata"/>
   <MicroservicesProfile:Entity xmi:id="_AmBpAORSEfGtPdePy1LCEg" base_Class="_--6hQORREfGtPdePy1LCEg"/>
   <MicroservicesProfile:Entity xmi:id="_Cjbw4ORSEfGtPdePy1LCEg" base_Class="_BZBMMORSEfGtPdePy1LCEg"/>

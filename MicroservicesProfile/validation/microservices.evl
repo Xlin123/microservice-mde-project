@@ -17,24 +17,35 @@ operation Any roleNames() : Set {
 operation Any hasRole(name : String) : Boolean {
   return self.roleNames().includes('MicroservicesProfile::' + name);
 }
-@cached
 operation Element isApplicationElement() : Boolean {
-  var ancestor = self;
-  while (ancestor.isDefined()) {
-    if (ancestor.isKindOf(Profile)) { return false; }
-    ancestor = ancestor.owner;
-  }
-  var resource = self.eResource();
-  if (resource.isUndefined()) { return false; }
-  var resources = resource.getResourceSet();
-  if (resources.isUndefined()) { return false; }
-  // Compare canonical resource identity, not filenames chosen by the modeler.
-  return not Sequence {'pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml',
-    'pathmap://UML_METAMODELS/UML.metamodel.uml'}.exists(uri |
-      resources.getResource(Native('org.eclipse.emf.common.util.URI').createURI(uri), false) = resource);
+    var ancestor = self;
+
+    while (ancestor.isDefined()) {
+        if (ancestor.isKindOf(Profile)) {
+            return false;
+        }
+        ancestor = ancestor.owner;
+    }
+
+    var resource = self.eResource();
+
+    if (resource.isUndefined()) {
+        return false;
+    }
+
+    var resourceURI = resource.getURI().toString();
+
+    // Exclude standard UML libraries
+    if (resourceURI.endsWith("UMLPrimitiveTypes.library.uml") or
+        resourceURI.endsWith("UML.metamodel.uml")) {
+        return false;
+    }
+
+    return true;
 }
 operation Element tag(name : String) : Any {
-  var role = self.getAppliedStereotypes().selectOne(s | s.getAllAttributes().exists(a | a.name = name));
+  var role = self.getAppliedStereotypes()
+    .selectOne(s | s.getAllAttributes().exists(a | a.name = name));
   if (role.isUndefined()) { return null; }
   return self.getValue(role, name);
 }
@@ -79,6 +90,63 @@ operation Any allowedDependency(target : Any) : Boolean {
     or (self.isClassOf('Service') and (target.isClassOf('Service') or target.isClassOf('Repository')))
     or (self.isClassOf('Repository') and target.isClassOf('Entity'));
 }
+// Identify the exact endpoints when a dependency uses an unsupported direction.
+operation NamedElement dependencyLabel() : String {
+  var label = self.qualifiedName;
+  if (label.isUndefined() or label.trim().isEmpty()) { label = '<unnamed>'; }
+  var roles = self.getAppliedStereotypes().collect(s | s.name).concat(', ');
+  if (roles.isEmpty()) { roles = 'no applied stereotype'; }
+  label = label + ' [' + self.eClass().name + '; ' + roles + ']';
+  if (self.isKindOf(Operation) and self.owner.isDefined()) {
+    label = label + ' owned by ' + self.owner.dependencyLabel();
+  }
+  return label;
+}
+operation Dependency directionProblem() : String {
+  var problems = new Sequence;
+  if (self.client.isEmpty()) { problems.add('missing client (source)'); }
+  if (self.supplier.isEmpty()) { problems.add('missing supplier (target)'); }
+  for (client in self.client) {
+    for (supplier in self.supplier) {
+      if (not client.allowedDependency(supplier)) {
+        var expected = 'this source has no permitted dependency targets';
+        if (client.isKindOf(Operation)) {
+          if ((client.isRoute() and client.isOperationOf('Router')) or client.isOperationOf('Service')) {
+            expected = 'expected an operation owned by a Service or Repository';
+          }
+          else { expected = 'method caller must be a Route owned by a Router or an operation owned by a Service'; }
+        }
+        else if (client.hasRole('ApplicationService')) { expected = 'expected a DatabaseService target'; }
+        else if (client.isClassOf('Router') or client.isClassOf('Service')) {
+          expected = 'expected a Service or Repository class target';
+        }
+        else if (client.isClassOf('Repository')) { expected = 'expected an Entity class target'; }
+        problems.add(client.dependencyLabel() + ' -> ' + supplier.dependencyLabel() + ': ' + expected);
+      }
+    }
+  }
+  return problems.concat('; ');
+}
+// Report each method call whose owners lack the required class dependency.
+operation Dependency classDependencyProblem() : String {
+  var problems = new Sequence;
+  for (client in self.client) {
+    for (supplier in self.supplier) {
+      var call = client.dependencyLabel() + ' -> ' + supplier.dependencyLabel();
+      if (client.owner.isUndefined() or supplier.owner.isUndefined()) {
+        var missing = new Sequence;
+        if (client.owner.isUndefined()) { missing.add('client (source) has no owner'); }
+        if (supplier.owner.isUndefined()) { missing.add('supplier (target) has no owner'); }
+        problems.add(call + ': cannot match a class dependency because ' + missing.concat(' and '));
+      }
+      else if (client.owner <> supplier.owner and not client.owner.dependsOn(supplier.owner)) {
+        problems.add(call + ': missing class dependency ' + client.owner.dependencyLabel()
+          + ' -> ' + supplier.owner.dependencyLabel() + ' (client/source -> supplier/target)');
+      }
+    }
+  }
+  return problems.concat('; ');
+}
 // Follow every service branch; a visited set makes cycles and shared utilities safe.
 @cached
 operation Class routerScope() : Set {
@@ -118,14 +186,31 @@ operation Operation reachedRepositories() : Set {
 }
 @cached
 operation Any primitiveName() : String {
-  if (self.isUndefined() or not self.isKindOf(PrimitiveType) or self.eIsProxy()) { return ''; }
-  var resource = self.eResource();
-  if (resource.isUndefined()) { return ''; }
-  var canonical = resource.getResourceSet().getEObject(
-    Native('org.eclipse.emf.common.util.URI').createURI(
-      'pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#' + self.name), true);
-  if (canonical <> self) { return ''; }
-  return self.name;
+    if (self.isUndefined() or
+        not self.isKindOf(PrimitiveType) or
+        self.eIsProxy()) {
+        return '';
+    }
+
+    var resource = self.eResource();
+
+    if (resource.isUndefined()) {
+        return '';
+    }
+
+    // Verify that the type belongs to the UML primitive library
+    var resourceURI = resource.getURI().toString();
+
+    if (not resourceURI.endsWith("UMLPrimitiveTypes.library.uml")) {
+        return '';
+    }
+
+    // Verify that the element's resource ID matches its name
+    if (resource.getURIFragment(self) <> self.name) {
+        return '';
+    }
+
+    return self.name;
 }
 operation Any isScalarType() : Boolean {
   return Sequence {'String', 'Integer', 'Boolean', 'Real'}.includes(self.primitiveName());
@@ -515,7 +600,7 @@ context Dependency {
   constraint DependencyConnectsPermittedTypes {
     check: not self.client.isEmpty() and not self.supplier.isEmpty()
       and self.client.forAll(c | self.supplier.forAll(s | c.allowedDependency(s)))
-    message: 'CON-17 Dependency ' + self.name + ' connects types in an unsupported direction'
+    message: 'CON-17 Dependency ' + self.dependencyLabel() + ': ' + self.directionProblem()
   }
   constraint ClassDependenciesHaveMatchingMethodCalls {
     guard: self.client.exists(c | c.isClassOf('Router') or c.isClassOf('Service'))
@@ -530,7 +615,7 @@ context Dependency {
     guard: self.client.exists(c | c.isKindOf(Operation)) and self.supplier.exists(s | s.isKindOf(Operation))
     check: self.client.forAll(c | self.supplier.forAll(s | c.owner.isDefined() and s.owner.isDefined()
       and (c.owner = s.owner or c.owner.dependsOn(s.owner))))
-    message: 'CON-23 Method dependency ' + self.name + ' has no corresponding dependency between its classes'
+    message: 'CON-23 Method dependency ' + self.dependencyLabel() + ': ' + self.classDependencyProblem()
   }
   constraint DeclaredUsageConnectsOneCallerToOneMethod {
     guard: self.client.exists(c | c.isKindOf(Operation)) or self.supplier.exists(s | s.isKindOf(Operation))
@@ -679,5 +764,15 @@ context Parameter {
   constraint MethodParameterDefaultsMatchDeclarations {
     check: self.validDefault()
     message: 'CON-53 Method parameter ' + self.name + ' has an unsupported or incompatible default value'
+  }
+}
+
+// The Validation view lists failures; report a clean run in the Console.
+post ValidationSummary {
+  // Copy through Collection.addAll to avoid reflective calls on JDK-internal views.
+  var failures = new Sequence;
+  failures.addAll(System.getContext().getUnsatisfiedConstraints());
+  if (failures.isEmpty()) {
+    'Validation succeeded: no errors or warnings.'.println();
   }
 }
