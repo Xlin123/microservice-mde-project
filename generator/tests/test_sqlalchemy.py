@@ -1,0 +1,263 @@
+"""Generated SQLAlchemy models map types, keys and associations as mappings.md 4.6 and 4.7 specify (#15)."""
+
+import importlib
+
+import pytest
+import sqlalchemy
+from conftest import PACKAGE, dump
+from fastapi.testclient import TestClient
+from sqlalchemy import orm
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.schema import CreateTable
+
+from microservice_generator.errors import IRError
+from microservice_generator.layout import project_files
+from microservice_generator.loader import load_system
+from microservice_generator.naming import SQLALCHEMY_RESERVED
+
+
+def _models(generate, shop):
+    generate(shop)
+    models = importlib.import_module(f'{PACKAGE}.db.models')
+    orm.configure_mappers()
+    return models
+
+
+def _ddl(table: sqlalchemy.Table) -> str:
+    return str(CreateTable(table).compile(dialect=postgresql.dialect()))
+
+
+def _column_type(column: sqlalchemy.Column) -> str:
+    return column.type.compile(dialect=postgresql.dialect())
+
+
+@pytest.mark.parametrize(
+    ('attribute', 'uml', 'python', 'postgres'),
+    [
+        ('points', 'Integer', int, 'BIGINT'),
+        ('handle', 'String', str, 'TEXT'),
+        ('active', 'Boolean', bool, 'BOOLEAN'),
+        ('balance', 'Real', float, 'DOUBLE PRECISION'),
+    ],
+)
+def test_scalar_types_map_to_python_and_postgres(generate, shop, attribute, uml, python, postgres):
+    shop['classes']['customer']['attributes'][attribute] = {'type': uml}
+    models = _models(generate, shop)
+
+    column = models.Customer.__table__.c[attribute]
+
+    assert _column_type(column) == postgres
+    assert column.nullable is False
+    assert models.Customer.__annotations__[attribute] == orm.Mapped[python]
+
+
+def test_optional_attributes_are_nullable(generate, shop):
+    models = _models(generate, shop)
+
+    assert models.Customer.__table__.c.nickname.nullable is True
+    assert models.Customer.__annotations__['nickname'] == orm.Mapped[str | None]
+
+
+def test_identifying_attribute_is_the_only_primary_key_without_generated_values(generate, shop):
+    models = _models(generate, shop)
+
+    table = models.Customer.__table__
+    assert [column.name for column in table.primary_key] == ['id']
+    assert _column_type(table.c.id) == 'BIGINT'
+    assert table.c.id.autoincrement is False
+    assert 'IDENTITY' not in _ddl(table) and 'SERIAL' not in _ddl(table)
+
+
+def test_required_reference_generates_a_not_null_restrict_foreign_key(generate, shop):
+    models = _models(generate, shop)
+
+    column = models.Order.__table__.c.customer_id
+    (foreign_key,) = column.foreign_keys
+    assert _column_type(column) == 'BIGINT'
+    assert column.nullable is False
+    assert foreign_key.target_fullname == 'Customer.id'
+    assert foreign_key.ondelete == 'RESTRICT'
+    assert not any(c.foreign_keys for c in models.Customer.__table__.columns)
+    assert models.Order.customer.property.back_populates == 'orders'
+    assert models.Customer.orders.property.back_populates == 'customer'
+    assert models.Customer.orders.property.uselist is True
+
+
+def test_optional_reference_generates_a_nullable_foreign_key(generate, shop):
+    shop['classes']['order']['associations']['order_customer']['multiplicity'] = '0..1'
+    models = _models(generate, shop)
+
+    column = models.Order.__table__.c.customer_id
+    assert column.nullable is True
+    assert next(iter(column.foreign_keys)).ondelete == 'RESTRICT'
+    assert models.Order.__annotations__['customer_id'] == orm.Mapped[int | None]
+
+
+def test_string_primary_key_gives_a_text_foreign_key(generate, shop):
+    shop['classes']['customer']['attributes']['id']['type'] = 'String'
+    models = _models(generate, shop)
+
+    column = models.Order.__table__.c.customer_id
+    assert _column_type(column) == 'TEXT'
+    assert models.Order.__annotations__['customer_id'] == orm.Mapped[str]
+
+
+def test_table_names_keep_their_modelled_case(generate, shop):
+    models = _models(generate, shop)
+
+    assert _ddl(models.Order.__table__).strip().startswith('CREATE TABLE "Order"')
+
+
+def test_self_reference_and_two_references_to_one_entity(generate, shop):
+    order = shop['classes']['order']
+    order['associations']['order_parent'] = {
+        'role': 'parent',
+        'target': 'order',
+        'multiplicity': '0..1',
+        'inverse': {'role': 'children', 'multiplicity': '0..*'},
+    }
+    order['associations']['order_referrer'] = {
+        'role': 'referrer',
+        'target': 'customer',
+        'multiplicity': '0..1',
+        'inverse': {'role': 'referred_orders', 'multiplicity': '0..*'},
+    }
+    models = _models(generate, shop)
+
+    columns = models.Order.__table__.c
+    assert next(iter(columns.parent_id.foreign_keys)).target_fullname == 'Order.id'
+    assert next(iter(columns.referrer_id.foreign_keys)).target_fullname == 'Customer.id'
+    assert models.Order.children.property.back_populates == 'parent'
+    assert models.Customer.referred_orders.property.back_populates == 'referrer'
+
+
+def test_database_url_comes_only_from_the_environment(generate, shop, monkeypatch):
+    output = generate(shop)
+    session = importlib.import_module(f'{PACKAGE}.db.session')
+
+    monkeypatch.delenv('ORDERS_DB_URL', raising=False)
+    with pytest.raises(session.MissingDatabaseUrl, match='ORDERS_DB_URL'):
+        session.orders_db_engine()
+
+    monkeypatch.setenv('ORDERS_DB_URL', 'postgresql+psycopg://user:secret@db.invalid/orders')
+    engine = session.orders_db_engine()
+    assert engine.url.host == 'db.invalid'
+    engine.dispose()
+
+    for path in (output / PACKAGE / 'db').glob('*.py'):
+        source = path.read_text(encoding='utf-8')
+        assert '@' not in source, f'{path.name} looks like it embeds credentials'
+        assert 'password' not in source.lower()
+
+
+def test_startup_fails_without_database_configuration(generate, shop, monkeypatch):
+    generate(shop)
+    monkeypatch.delenv('ORDERS_DB_URL', raising=False)
+    main = importlib.import_module(f'{PACKAGE}.app.main')
+    session = importlib.import_module(f'{PACKAGE}.db.session')
+
+    with pytest.raises(session.MissingDatabaseUrl, match='ORDERS_DB_URL'), TestClient(main.app):
+        pass
+
+
+def test_missing_url_error_does_not_reveal_other_environment(generate, shop, monkeypatch):
+    generate(shop)
+    session = importlib.import_module(f'{PACKAGE}.db.session')
+    monkeypatch.setenv('ORDERS_DB_URL', '')
+
+    with pytest.raises(session.MissingDatabaseUrl) as raised:
+        session.orders_db_engine()
+
+    assert str(raised.value) == 'set ORDERS_DB_URL to the database URL, e.g. postgresql+psycopg://...'
+
+
+@pytest.mark.parametrize('name', ['metadata', 'registry'])
+def test_rejects_columns_that_shadow_declarative_base(shop, name):
+    shop['classes']['customer']['attributes'][name] = {'type': 'String'}
+    with pytest.raises(IRError, match='orm.DeclarativeBase'):
+        project_files(load_system(dump(shop)))
+
+
+def test_rejects_entity_names_reserved_in_the_models_module(shop):
+    shop['classes']['customer']['name'] = 'OrdersDbBase'
+    with pytest.raises(IRError, match='reserved in the generated db/models.py'):
+        project_files(load_system(dump(shop)))
+
+
+def test_rejects_identifiers_postgres_would_truncate(shop):
+    shop['classes']['customer']['attributes']['a' * 64] = {'type': 'String'}
+    with pytest.raises(IRError, match='63-byte'):
+        project_files(load_system(dump(shop)))
+
+
+def test_rejects_role_colliding_with_a_foreign_key_column(shop):
+    shop['classes']['order']['associations']['order_referrer'] = {
+        'role': 'customer_id',
+        'target': 'customer',
+        'inverse': {'role': 'referred_orders', 'multiplicity': '0..*'},
+    }
+    with pytest.raises(IRError, match="'customer_id'"):
+        project_files(load_system(dump(shop)))
+
+
+def test_rejects_database_names_that_cannot_name_code(shop):
+    shop['containers']['orders_db']['name'] = 'orders.db'
+    with pytest.raises(IRError, match='cannot name generated code'):
+        project_files(load_system(dump(shop)))
+
+
+def test_reserved_names_cover_declarative_base():
+    public = {name for name in dir(orm.DeclarativeBase) if not name.startswith('_')}
+    assert public <= SQLALCHEMY_RESERVED
+
+
+@pytest.fixture
+def database(postgres_url, generate, shop):
+    """Generated models with their tables created in the test database, dropped afterwards."""
+    models = _models(generate, shop)
+    engine = sqlalchemy.create_engine(postgres_url)
+    models.OrdersDbBase.metadata.create_all(engine)
+    yield models, engine
+    models.OrdersDbBase.metadata.drop_all(engine)
+    engine.dispose()
+
+
+def test_creates_the_expected_tables_in_postgres(database):
+    _, engine = database
+    inspector = sqlalchemy.inspect(engine)
+
+    assert set(inspector.get_table_names()) == {'Customer', 'Order'}
+    columns = {column['name']: column for column in inspector.get_columns('Order')}
+    assert list(columns) == ['id', 'status', 'customer_id']
+    assert columns['customer_id']['nullable'] is False
+    assert isinstance(columns['customer_id']['type'], sqlalchemy.BigInteger)
+    (foreign_key,) = inspector.get_foreign_keys('Order')
+    assert foreign_key['referred_table'] == 'Customer'
+    assert foreign_key['constrained_columns'] == ['customer_id']
+    assert foreign_key['options'].get('ondelete') == 'RESTRICT'
+
+
+def test_relationships_round_trip_through_postgres(database):
+    models, engine = database
+
+    with orm.Session(engine) as session:
+        customer = models.Customer(id=1, email='a@example.com')
+        session.add(models.Order(id=10, status='new', customer=customer))
+        session.commit()
+
+    with orm.Session(engine) as session:
+        loaded = session.get(models.Customer, 1)
+        assert [order.id for order in loaded.orders] == [10]
+        assert loaded.orders[0].customer_id == 1
+
+
+def test_deleting_a_referenced_customer_is_restricted(database):
+    models, engine = database
+    with orm.Session(engine) as session:
+        session.add(models.Customer(id=1, email='a@example.com'))
+        session.flush()
+        session.add(models.Order(id=10, status='new', customer_id=1))
+        session.commit()
+
+    with engine.begin() as connection, pytest.raises(sqlalchemy.exc.IntegrityError, match='Order'):
+        connection.execute(sqlalchemy.text('DELETE FROM "Customer" WHERE id = 1'))

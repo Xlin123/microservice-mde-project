@@ -5,20 +5,44 @@ Example:
 """
 
 from microservice_generator.emit.source import module
-from microservice_generator.ir import ApplicationContainer, Router
-from microservice_generator.naming import snake_case
+from microservice_generator.ir import ApplicationContainer, DatabaseContainer, Router
+from microservice_generator.naming import engine_function, snake_case
 
 
-def main_module(application: ApplicationContainer, routers: tuple[Router, ...]) -> str:
-    """`app/main.py`, exposing `app` for an ASGI server such as uvicorn."""
+def main_module(
+    application: ApplicationContainer, routers: tuple[Router, ...], databases: tuple[DatabaseContainer, ...]
+) -> str:
+    """`app/main.py`, exposing `app` for an ASGI server such as uvicorn.
+
+    With databases, a lifespan creates one engine per database at startup, stored as
+    `app.state.<database>_engine`, so missing configuration stops the service before
+    it accepts requests.
+    """
     package = application.package_name
-    lines = ['import fastapi', '']
+    lines = ['import contextlib', ''] if databases else []
+    lines += ['import fastapi', '']
+    if databases:
+        lines.append(f'from {package}.db import session')
     if routers:
         modules = ', '.join(snake_case(router.name) for router in routers)
-        lines += [f'from {package}.routers import {modules}', '']
+        lines.append(f'from {package}.routers import {modules}')
+    arguments = [f'title={application.name!r}', 'redirect_slashes=False']
+    if databases:
+        engines = [engine_function(database) for database in databases]
+        lines += [
+            '',
+            '',
+            '@contextlib.asynccontextmanager',
+            'async def lifespan(app: fastapi.FastAPI):',
+        ]
+        lines += [f'    app.state.{engine} = session.{engine}()' for engine in engines]
+        lines += ['    try:', '        yield', '    finally:']
+        lines += [f'        app.state.{engine}.dispose()' for engine in engines]
+        lines.append('')
+        arguments.append('lifespan=lifespan')
     # redirect_slashes=False keeps every URL exactly as modelled: the route "/" under
     # the prefix "/orders" is served at "/orders/" only (CON-39).
-    lines.append(f'app = fastapi.FastAPI(title={application.name!r}, redirect_slashes=False)')
+    lines += ['', f'app = fastapi.FastAPI({", ".join(arguments)})']
     lines += [f'app.include_router({snake_case(router.name)}.router)' for router in routers]
     return module(f'FastAPI application for {application.name}.', lines)
 

@@ -11,12 +11,24 @@ uv run microservice-generator tests/fixtures/shop.yaml out
 uv run pytest
 ```
 
-Serve a generated application and open http://127.0.0.1:8000/docs:
+Serve a generated application and open http://127.0.0.1:8000/docs. Each database it
+depends on needs its URL in `<DATABASE>_URL`, e.g. `ORDERS_DB_URL` for `orders-db`:
 
 ```bash
-uv run --no-project --with fastapi --with uvicorn \
+export ORDERS_DB_URL='postgresql+psycopg://<user>:<password>@localhost:5433/orders'
+uv run --no-project --with fastapi --with uvicorn --with sqlalchemy --with 'psycopg[binary]' \
     uvicorn order_service.app.main:app --app-dir out
 ```
+
+Tables are not created at startup. To create them once, from `out/` with the same
+environment:
+
+```bash
+uv run --no-project --with sqlalchemy --with 'psycopg[binary]' python -c \
+    'from order_service.db import models, session; models.OrdersDbBase.metadata.create_all(session.orders_db_engine())'
+```
+
+The PostgreSQL tests need Docker; they start a throwaway `postgres:17-alpine` container.
 
 Routes answer 501 until their service methods are implemented.
 

@@ -9,6 +9,8 @@ from pathlib import PurePosixPath
 
 from microservice_generator import naming
 from microservice_generator.emit.app import errors_module, main_module
+from microservice_generator.emit.database import session_module
+from microservice_generator.emit.models import models_module
 from microservice_generator.emit.routers import router_module
 from microservice_generator.emit.schemas import schemas_module
 from microservice_generator.emit.source import GENERATED_HEADER
@@ -57,7 +59,10 @@ def _application_files(system: System, application: ApplicationContainer) -> dic
     files = {root / '__init__.py': f'{GENERATED_HEADER}"""The {application.name} service."""\n'}
     for subpackage in SUBPACKAGES:
         files[root / subpackage / '__init__.py'] = GENERATED_HEADER
-    files[root / 'app' / 'main.py'] = main_module(application, routers)
+    databases = system.databases_of(application)
+    files[root / 'app' / 'main.py'] = main_module(application, routers, databases)
+    files[root / 'db' / 'models.py'] = models_module(system, databases)
+    files[root / 'db' / 'session.py'] = session_module(databases)
     files[root / 'app' / 'errors.py'] = errors_module()
     files[root / 'schemas' / 'entities.py'] = schemas_module(system, entities)
     for router in routers:

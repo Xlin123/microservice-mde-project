@@ -6,39 +6,13 @@ import sys
 
 import fastapi
 import pytest
-from conftest import dump
+from conftest import PACKAGE, dump
 from fastapi.testclient import TestClient
 
 from microservice_generator.errors import IRError
 from microservice_generator.layout import project_files
 from microservice_generator.loader import load_system
 from microservice_generator.naming import PYDANTIC_RESERVED, snake_case
-from microservice_generator.writer import write_tree
-
-PACKAGE = 'order_service'
-
-
-def _forget_generated_modules() -> None:
-    for name in [name for name in sys.modules if name == PACKAGE or name.startswith(f'{PACKAGE}.')]:
-        del sys.modules[name]
-
-
-@pytest.fixture
-def generate(tmp_path):
-    """Generate an IR into a fresh directory and make its packages importable."""
-    output = tmp_path / 'out'
-
-    def _generate(data: dict):
-        write_tree(output, project_files(load_system(dump(data))))
-        sys.path.insert(0, str(output))
-        _forget_generated_modules()
-        importlib.invalidate_caches()
-        return output
-
-    yield _generate
-    if str(output) in sys.path:
-        sys.path.remove(str(output))
-    _forget_generated_modules()
 
 
 @pytest.fixture
