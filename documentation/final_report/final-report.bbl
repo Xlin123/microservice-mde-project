@@ -1,0 +1,167 @@
+%%% -*-BibTeX-*-
+%%% Do NOT edit. File created by BibTeX with style
+%%% ACM-Reference-Format-Journals [18-Jan-2012].
+
+\begin{thebibliography}{11}
+
+%%% ====================================================================
+%%% NOTE TO THE USER: you can override these defaults by providing
+%%% customized versions of any of these macros before the \bibliography
+%%% command.  Each of them MUST provide its own final punctuation,
+%%% except for \shownote{}, \showDOI{}, and \showURL{}.  The latter two
+%%% do not use final punctuation, in order to avoid confusing it with
+%%% the Web address.
+%%%
+%%% To suppress output of a particular field, define its macro to expand
+%%% to an empty string, or better, \unskip, like this:
+%%%
+%%% \newcommand{\showDOI}[1]{\unskip}   % LaTeX syntax
+%%%
+%%% \def \showDOI #1{\unskip}           % plain TeX syntax
+%%%
+%%% ====================================================================
+
+\ifx \showCODEN    \undefined \def \showCODEN     #1{\unskip}     \fi
+\ifx \showDOI      \undefined \def \showDOI       #1{#1}\fi
+\ifx \showISBNx    \undefined \def \showISBNx     #1{\unskip}     \fi
+\ifx \showISBNxiii \undefined \def \showISBNxiii  #1{\unskip}     \fi
+\ifx \showISSN     \undefined \def \showISSN      #1{\unskip}     \fi
+\ifx \showLCCN     \undefined \def \showLCCN      #1{\unskip}     \fi
+\ifx \shownote     \undefined \def \shownote      #1{#1}          \fi
+\ifx \showarticletitle \undefined \def \showarticletitle #1{#1}   \fi
+\ifx \showURL      \undefined \def \showURL       {\relax}        \fi
+% The following commands are used for tagged output and should be
+% invisible to TeX
+\providecommand\bibfield[2]{#2}
+\providecommand\bibinfo[2]{#2}
+\providecommand\natexlab[1]{#1}
+\providecommand\showeprint[2][]{arXiv:#2}
+
+\bibitem[{Docker Inc.}(nda)]%
+        {dockercompose}
+\bibfield{author}{\bibinfo{person}{{Docker Inc.}}} \bibinfo{year}{n.d.}\natexlab{a}.
+\newblock \bibinfo{title}{Compose File Reference}.
+\newblock
+\newblock
+\urldef\tempurl%
+\url{https://docs.docker.com/reference/compose-file/}
+\showURL{%
+\tempurl}
+
+
+\bibitem[{Docker Inc.}(ndb)]%
+        {dockerfile}
+\bibfield{author}{\bibinfo{person}{{Docker Inc.}}} \bibinfo{year}{n.d.}\natexlab{b}.
+\newblock \bibinfo{title}{Dockerfile Reference}.
+\newblock
+\newblock
+\urldef\tempurl%
+\url{https://docs.docker.com/reference/dockerfile/}
+\showURL{%
+\tempurl}
+
+
+\bibitem[{Eclipse Foundation}(nda)]%
+        {epsilon}
+\bibfield{author}{\bibinfo{person}{{Eclipse Foundation}}.} \bibinfo{year}{n.d.}\natexlab{a}.
+\newblock \bibinfo{title}{Eclipse Epsilon}.
+\newblock
+\newblock
+\urldef\tempurl%
+\url{https://eclipse.dev/epsilon/}
+\showURL{%
+\tempurl}
+
+
+\bibitem[{Eclipse Foundation}(ndb)]%
+        {papyrus}
+\bibfield{author}{\bibinfo{person}{{Eclipse Foundation}}.} \bibinfo{year}{n.d.}\natexlab{b}.
+\newblock \bibinfo{title}{Eclipse Papyrus}.
+\newblock
+\newblock
+\urldef\tempurl%
+\url{https://eclipse.dev/papyrus/}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Kolovos et~al\mbox{.}(2008)]%
+        {evl2008}
+\bibfield{author}{\bibinfo{person}{Dimitrios~S. Kolovos}, \bibinfo{person}{Richard~F. Paige}, {and} \bibinfo{person}{Fiona A.~C. Polack}.} \bibinfo{year}{2008}\natexlab{}.
+\newblock \showarticletitle{Detecting and Repairing Inconsistencies across Heterogeneous Models}. In \bibinfo{booktitle}{\emph{Proceedings of the First International Conference on Software Testing, Verification and Validation (ICST 2008)}}. \bibinfo{publisher}{IEEE}, \bibinfo{pages}{356--364}.
+\newblock
+\urldef\tempurl%
+\url{https://doi.org/10.1109/ICST.2008.23}
+\showDOI{\tempurl}
+
+
+\bibitem[Murphy et~al\mbox{.}(2001)]%
+        {murphy2001}
+\bibfield{author}{\bibinfo{person}{Gail~C. Murphy}, \bibinfo{person}{David Notkin}, {and} \bibinfo{person}{Kevin~J. Sullivan}.} \bibinfo{year}{2001}\natexlab{}.
+\newblock \showarticletitle{Software Reflexion Models: Bridging the Gap between Design and Implementation}.
+\newblock \bibinfo{journal}{\emph{IEEE Transactions on Software Engineering}} \bibinfo{volume}{27}, \bibinfo{number}{4} (\bibinfo{year}{2001}), \bibinfo{pages}{364--380}.
+\newblock
+\urldef\tempurl%
+\url{https://doi.org/10.1109/32.917525}
+\showDOI{\tempurl}
+
+
+\bibitem[{Object Management Group}(2017)]%
+        {uml251}
+\bibfield{author}{\bibinfo{person}{{Object Management Group}}.} \bibinfo{year}{2017}\natexlab{}.
+\newblock \bibinfo{booktitle}{\emph{{OMG Unified Modeling Language (OMG UML)}, Version 2.5.1}}.
+\newblock \bibinfo{type}{{T}echnical {R}eport} formal/17-12-05. \bibinfo{institution}{Object Management Group}.
+\newblock
+\urldef\tempurl%
+\url{https://www.omg.org/spec/UML/2.5.1}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Ram{\'i}rez(nd)]%
+        {fastapi}
+\bibfield{author}{\bibinfo{person}{Sebasti{\'a}n Ram{\'i}rez}.} \bibinfo{year}{n.d.}\natexlab{}.
+\newblock \bibinfo{title}{FastAPI}.
+\newblock
+\newblock
+\urldef\tempurl%
+\url{https://fastapi.tiangolo.com/}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Rose et~al\mbox{.}(2008)]%
+        {egl2008}
+\bibfield{author}{\bibinfo{person}{Louis~M. Rose}, \bibinfo{person}{Richard~F. Paige}, \bibinfo{person}{Dimitrios~S. Kolovos}, {and} \bibinfo{person}{Fiona A.~C. Polack}.} \bibinfo{year}{2008}\natexlab{}.
+\newblock \showarticletitle{The Epsilon Generation Language}. In \bibinfo{booktitle}{\emph{Model Driven Architecture -- Foundations and Applications (ECMDA-FA 2008)}} \emph{(\bibinfo{series}{Lecture Notes in Computer Science}, Vol.~\bibinfo{volume}{5095})}. \bibinfo{publisher}{Springer}, \bibinfo{pages}{1--16}.
+\newblock
+\urldef\tempurl%
+\url{https://doi.org/10.1007/978-3-540-69100-6_1}
+\showDOI{\tempurl}
+
+
+\bibitem[{SQLAlchemy authors and contributors}(nd)]%
+        {sqlalchemy}
+\bibfield{author}{\bibinfo{person}{{SQLAlchemy authors and contributors}}.} \bibinfo{year}{n.d.}\natexlab{}.
+\newblock \bibinfo{title}{SQLAlchemy}.
+\newblock
+\newblock
+\urldef\tempurl%
+\url{https://www.sqlalchemy.org/}
+\showURL{%
+\tempurl}
+
+
+\bibitem[{The PostgreSQL Global Development Group}(nd)]%
+        {postgresql}
+\bibfield{author}{\bibinfo{person}{{The PostgreSQL Global Development Group}}.} \bibinfo{year}{n.d.}\natexlab{}.
+\newblock \bibinfo{title}{PostgreSQL Documentation}.
+\newblock
+\newblock
+\urldef\tempurl%
+\url{https://www.postgresql.org/docs/current/}
+\showURL{%
+\tempurl}
+
+
+\end{thebibliography}
