@@ -1,30 +1,21 @@
 {% include '_generated_header.j2' %}
 """Database engines for {{ service.name }}, configured only from the environment.
 
-A missing URL raises an error naming the variable, never the URL. There is no
-default database.
+See runtime/database.py for the variables read. There is no default database.
 """
-
-import os
 {% if service.databases %}
 
 import sqlalchemy
 {% endif %}
 
-
-class MissingDatabaseUrl(RuntimeError):
-    """A database URL environment variable is unset or empty."""
-
-
-def _database_url(variable: str) -> str:
-    url = os.environ.get(variable)
-    if not url:
-        raise MissingDatabaseUrl(f'set {variable} to the database URL, e.g. postgresql+psycopg://...')
-    return url
+{% if service.databases %}
+from {{ service.generated_package }}.runtime import database
+{% endif %}
+from {{ service.generated_package }}.runtime.database import MissingDatabaseUrl as MissingDatabaseUrl
 {% for database in service.databases %}
 
 
 def {{ database.engine_function }}() -> sqlalchemy.Engine:
     """The engine for the {{ database.name }} database, from {{ database.url_variable }}."""
-    return sqlalchemy.create_engine(_database_url({{ database.url_variable | pyrepr }}))
+    return sqlalchemy.create_engine(database.url({{ database.url_variable | pyrepr }}))
 {% endfor %}

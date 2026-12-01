@@ -1,0 +1,28 @@
+{% include '_generated_header.j2' %}
+"""Create the tables of {{ service.name }}'s databases that do not exist yet.
+
+Run once per deployment, with the same environment as the service:
+
+    python -m {{ service.generated_package }}.db.migrate
+"""
+{% if service.databases %}
+
+from {{ service.generated_package }}.db import models, session
+{% endif %}
+
+
+def main() -> None:
+    """Create every missing table; existing tables are left as they are."""
+{% for database in service.databases %}
+    engine = session.{{ database.engine_function }}()
+    try:
+        models.{{ database.base_class }}.metadata.create_all(engine)
+    finally:
+        engine.dispose()
+{% else %}
+    # This application uses no database.
+{% endfor %}
+
+
+if __name__ == '__main__':
+    main()

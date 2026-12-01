@@ -22,6 +22,7 @@ From the project directory:
 ```bash
 uv lock                       # once; commit uv.lock
 export ORDER_DATABASE_URL='postgresql+psycopg://<user>:<password>@localhost:5433/orders_db'
+# or: a URL without the password, plus ORDER_DATABASE_PASSWORD_FILE=<path to the password>
 uv run uvicorn order_application.main:app
 uv run ruff check . && uv run ruff format --check . && uv run ty check . && uv run pytest
 docker build -f order_application_generated/Dockerfile -t order-application .
@@ -32,6 +33,14 @@ builds only if the checks pass. Tables aren't created at startup:
 
 ```bash
 uv run python -c 'from order_application_generated.db import models, session; models.OrderDatabaseBase.metadata.create_all(session.order_database_engine())'
+```
+
+Run the whole system with Docker Compose, from `out/`, after `uv lock` in each project:
+
+```bash
+mkdir -p secrets && (umask 077; openssl rand -hex 16 > secrets/order-database-password)
+docker compose up --build --wait
+docker compose exec order-application python -m order_application_generated.db.migrate  # exits 0 only if the app reaches its database
 ```
 
 Design: `docs/python-generator/`.

@@ -16,7 +16,7 @@ import argparse
 from pathlib import Path
 
 from microservice_generator.errors import IRError
-from microservice_generator.layout import plan
+from microservice_generator.layout import plan, plan_root_files
 from microservice_generator.loader import load_system
 from microservice_generator.writer import OutputDirectoryError, write_output
 from microservice_generator.yaml_source import MAX_IR_BYTES
@@ -50,12 +50,16 @@ def main(argv: list[str] | None = None) -> int:
     except IRError as error:
         parser.exit(1, f'{parser.prog}: error: {error}\n')
     try:
-        services = plan(load_system(text))
-        created = write_output(args.output, services)
+        system = load_system(text)
+        services = plan(system)
+        root_files = plan_root_files(system)
+        created = write_output(args.output, services, root_files)
     except IRError as error:
         parser.exit(1, f'{parser.prog}: error: {args.ir}: {error}\n')
     except OutputDirectoryError as error:
         parser.exit(1, f'{parser.prog}: error: {error}\n')
+    for relative in root_files:
+        print(f'generated {args.output / relative}')
     for service in services:
         print(f'generated {args.output / service.project / service.generated_package}/')
     for relative in created:
