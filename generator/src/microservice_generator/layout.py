@@ -1,8 +1,14 @@
 """Decide which files to generate for a `System`, without touching the disk.
 
+Each application becomes one project directory, named for its distribution
+(`order-application`), holding the client package and the generated package:
+
+    out/order-application/order_application/
+    out/order-application/order_application_generated/
+
 Example:
     for service in plan(system):
-        print(service.generated_package, sorted(service.generated_files))
+        print(service.project, service.generated_package, sorted(service.generated_files))
 """
 
 from collections import Counter
@@ -13,6 +19,7 @@ from microservice_generator import naming
 from microservice_generator.errors import IRError
 from microservice_generator.ir import ApplicationContainer, Entity, System
 from microservice_generator.render import render, runtime_files
+from microservice_generator.syntax import project_name
 from microservice_generator.views import GENERATED_SUFFIX, ServiceView, service_view
 
 MARKER_FILE = '.microservice-generator'
@@ -46,13 +53,20 @@ CLIENT_TEMPLATES = (
 class ServiceOutput:
     """Everything the generator writes for one application.
 
-    `generated_files` are relative to `generated_package`, which is replaced whole.
-    `client_files` are relative to the output directory and written only if missing.
+    `project` is the application's directory in the output directory, and `package`
+    its client package. `generated_files` are relative to `generated_package`, which
+    is replaced whole. `client_files` are relative to `project` and written only if
+    missing.
     """
 
-    generated_package: str
+    project: str
+    package: str
     generated_files: dict[PurePosixPath, str]
     client_files: dict[PurePosixPath, str]
+
+    @property
+    def generated_package(self) -> str:
+        return f'{self.package}{GENERATED_SUFFIX}'
 
 
 def plan(system: System) -> tuple[ServiceOutput, ...]:
@@ -83,6 +97,8 @@ def application_entities(system: System, application: ApplicationContainer) -> t
 
 
 def _check_package_names(system: System) -> None:
+    for application in system.applications:
+        _project(application)
     packages = [
         name
         for application in system.applications
@@ -103,7 +119,19 @@ def _service_output(system: System, application: ApplicationContainer) -> Servic
         PurePosixPath(service.package) / path: _render(template, service)
         for template, path in CLIENT_TEMPLATES
     }
-    return ServiceOutput(service.generated_package, generated, client)
+    return ServiceOutput(_project(application), service.package, generated, client)
+
+
+def _project(application: ApplicationContainer) -> str:
+    """The application's project directory name, or an `IRError` if it has none."""
+    project = project_name(application.package_name)
+    if project is None:
+        raise IRError(
+            f'containers.{application.id}',
+            f'package {application.package_name!r} cannot become a project directory; '
+            'it must start and end with a letter or digit',
+        )
+    return project
 
 
 def _render(template: str, service: ServiceView) -> str:

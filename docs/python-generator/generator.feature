@@ -42,18 +42,28 @@ Feature: Generate FastAPI and SQLAlchemy microservices from the YAML IR
     Scenario: Generate the project structure
       When I run the generator with the IR file and the output directory "out"
       Then the command exits with status 0
-      And "out" contains exactly one service directory, "order_service"
-      And "out/order_service" contains the packages "app", "routers", "schemas", "services", "repositories" and "db"
+      And "out" contains exactly one project directory, "order-service"
+      And "out/order-service" contains the packages "order_service" and "order_service_generated"
 
     Scenario: Directory and package names are derived from container names
-      # Decided: decisions.md 8.
-      Given the application container is named "order-service"
+      # Decided: decisions.md 34 and 39.
+      Given the application container is named "OrderApplication"
       When I run the generator
-      Then its service directory is named "order_service"
+      Then its project directory is named "order-application"
+      And its packages are named "order_application" and "order_application_generated"
+
+    @security
+    Scenario: Output from the flat layout is refused
+      # Decided: decisions.md 40.
+      Given "out/order_service/main.py" or "out/order_service_generated" exists
+      When I run the generator into "out"
+      Then the command exits with a non-zero status
+      And the error names the leftover path and where to move the client code
+      And nothing in "out" changes
 
     Scenario: Database containers do not get their own Python project
       When I run the generator
-      Then no service directory is generated for "orders-db"
+      Then no project directory is generated for "orders-db"
       And the entities of "orders-db" are generated inside "order_service" because it depends on "orders-db"
 
     Scenario: Output is deterministic
@@ -101,12 +111,12 @@ Feature: Generate FastAPI and SQLAlchemy microservices from the YAML IR
       # Decided: decisions.md 18.
       Given the output directory "out" already contains other files
       When I run the generator into "out"
-      Then "out/order_service_generated" is replaced whole
+      Then "out/order-service/order_service_generated" is replaced whole
       And every other file in "out" is unchanged
 
     @security
     Scenario: A directory the generator did not create is never replaced
-      Given "out/order_service_generated" exists without the generator's marker, or is a symbolic link
+      Given "out/order-service/order_service_generated" exists without the generator's marker, or is a symbolic link
       When I run the generator into "out"
       Then the command exits with a non-zero status
       And nothing in "out" changes

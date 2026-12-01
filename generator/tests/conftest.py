@@ -15,6 +15,7 @@ from microservice_generator.loader import load_system
 from microservice_generator.writer import write_output
 
 SHOP_PATH = Path(__file__).parent / 'fixtures' / 'shop.yaml'
+PROJECT = 'order-service'
 PACKAGE = 'order_service'
 GENERATED = 'order_service_generated'
 APP = 'order-service'
@@ -93,23 +94,24 @@ def _forget_generated_modules() -> None:
 
 @pytest.fixture
 def generate(tmp_path):
-    """Generate an IR into one output directory and make its packages importable.
+    """Generate an IR into one output directory and make the shop's packages importable.
 
-    Calling it again regenerates into the same directory, as a second CLI run would.
+    Returns the order-service project directory, which holds both packages. Calling it
+    again regenerates into the same directory, as a second CLI run would.
     """
-    output = tmp_path / 'out'
+    project = tmp_path / 'out' / PROJECT
 
     def _generate(data: dict) -> Path:
-        write_output(output, plan(load_system(dump(data))))
-        if str(output) not in sys.path:
-            sys.path.insert(0, str(output))
+        write_output(project.parent, plan(load_system(dump(data))))
+        if str(project) not in sys.path:
+            sys.path.insert(0, str(project))
         _forget_generated_modules()
         importlib.invalidate_caches()
-        return output
+        return project
 
     yield _generate
-    if str(output) in sys.path:
-        sys.path.remove(str(output))
+    if str(project) in sys.path:
+        sys.path.remove(str(project))
     _forget_generated_modules()
 
 

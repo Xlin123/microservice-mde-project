@@ -2,12 +2,23 @@
 
 import pydantic
 import pytest
-from conftest import CUSTOMER, REPOSITORY, ROUTER, SERVICE, dump, rename_class, rename_key
+from conftest import (
+    APP,
+    CUSTOMER,
+    REPOSITORY,
+    ROUTER,
+    SERVICE,
+    dump,
+    rename_class,
+    rename_container,
+    rename_key,
+)
 
 from microservice_generator.errors import IRError
 from microservice_generator.layout import plan
 from microservice_generator.loader import load_system
 from microservice_generator.naming import PYDANTIC_RESERVED, snake_case
+from microservice_generator.syntax import project_name
 
 
 @pytest.mark.parametrize(
@@ -66,4 +77,25 @@ def test_rejects_parameter_names_used_by_generated_code(shop, name):
 def test_rejects_class_names_that_become_generated_module_names(shop):
     rename_class(shop, REPOSITORY, 'order-service.Routers')
     with pytest.raises(IRError, match="'routers' is reserved"):
+        plan(load_system(dump(shop)))
+
+
+@pytest.mark.parametrize(
+    ('package', 'expected'),
+    [
+        ('order_application', 'order-application'),
+        ('orders', 'orders'),
+        ('orders_v2', 'orders-v2'),
+        ('_orders', None),
+        ('orders_', None),
+        ('orders__v2', None),
+    ],
+)
+def test_project_name(package, expected):
+    assert project_name(package) == expected
+
+
+def test_rejects_an_application_that_cannot_become_a_project_directory(shop):
+    rename_container(shop, APP, '-order-service')
+    with pytest.raises(IRError, match=r'containers\.-order-service.*cannot become a project directory'):
         plan(load_system(dump(shop)))

@@ -41,7 +41,8 @@ def generated(tmp_path, system, monkeypatch):
     }
     for database in system.databases:
         monkeypatch.setenv(url_variable(database), 'postgresql+psycopg://app@db.invalid/app')
-    monkeypatch.syspath_prepend(str(output))
+    for service in services:
+        monkeypatch.syspath_prepend(str(output / service.project))
     yield output
     for name in [name for name in sys.modules if name.split('.')[0] in packages]:
         del sys.modules[name]

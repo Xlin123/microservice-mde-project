@@ -16,6 +16,7 @@ import re
 _WORD_BOUNDARY = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
 _PATH_LITERAL = re.compile(r'[A-Za-z0-9._~-]+')
 _PATH_PARAMETER = re.compile(r'\{([A-Za-z_][A-Za-z0-9_]*)\}')
+_PROJECT_NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 
 
 def is_python_identifier(name: str) -> bool:
@@ -39,6 +40,20 @@ def package_name(container_name: str) -> str | None:
     """
     candidate = snake_case(container_name.replace('-', '_'))
     return candidate if is_python_identifier(candidate) else None
+
+
+def project_name(package: str) -> str | None:
+    """The project directory and distribution name for `package`, or None if it cannot be one.
+
+    `_` becomes `-`, so `order_application` becomes `order-application`. The result must
+    be a normalised distribution name that starts and ends with a letter or digit, so it
+    is never read as a command-line option.
+
+    Example:
+        assert project_name('order_application') == 'order-application'
+    """
+    candidate = package.replace('_', '-')
+    return candidate if _PROJECT_NAME.fullmatch(candidate) else None
 
 
 def _literal_segment_problem(segment: str) -> str | None:

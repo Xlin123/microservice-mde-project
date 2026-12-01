@@ -13,13 +13,18 @@ uv run microservice-generator ../output/system.yaml out
 uv run pytest
 ```
 
-Each application container gets two packages in the output directory, named after it in
-snake_case (`OrderApplication` → `order_application`):
+Each application container gets a project directory in the output directory, named
+after it in kebab-case, holding two packages named in snake_case. For
+`OrderApplication`:
 
-- `<service>_generated/`: abstractions derived from the model, with no business
-  logic. Replaced on every run; do not edit.
-- `<service>/`: your implementations. Files are created only if missing and are
-  never changed afterwards.
+- `out/order-application/order_application_generated/`: abstractions derived from the
+  model, with no business logic. Replaced on every run; do not edit.
+- `out/order-application/order_application/`: your implementations. Files are created
+  only if missing and are never changed afterwards.
+
+Output from the earlier flat layout (`out/order_application/` beside
+`out/order_application_generated/`) is refused; generate into a new directory and move
+your client code into the project directory.
 
 The first run scaffolds stub implementations that answer 501, so the service runs
 straight away. Each database it depends on needs its URL in `<DATABASE>_URL`, e.g.
@@ -28,18 +33,19 @@ straight away. Each database it depends on needs its URL in `<DATABASE>_URL`, e.
 ```bash
 export ORDER_DATABASE_URL='postgresql+psycopg://<user>:<password>@localhost:5433/orders_db'
 uv run --no-project --with fastapi --with uvicorn --with sqlalchemy --with 'psycopg[binary]' \
-    uvicorn order_application.main:app --app-dir out
+    uvicorn order_application.main:app --app-dir out/order-application
 ```
 
-Tables are not created at startup. To create them once, from `out/` with the same
-environment:
+Tables are not created at startup. To create them once, from `out/order-application/`
+with the same environment:
 
 ```bash
 uv run --no-project --with sqlalchemy --with 'psycopg[binary]' python -c \
     'from order_application_generated.db import models, session; models.OrderDatabaseBase.metadata.create_all(session.order_database_engine())'
 ```
 
-Implement a route by editing its method in `out/order_application/routers.py`. Rerunning
+Implement a route by editing its method in
+`out/order-application/order_application/routers.py`. Rerunning
 the generator keeps your edits; if the model gains a method, startup fails naming it until
 you implement it. The PostgreSQL tests need Docker; they start a throwaway
 `postgres:17-alpine` container.

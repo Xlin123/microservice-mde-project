@@ -21,10 +21,12 @@ flowchart LR
 | Package | Location | Written | Contains |
 |---|---|---|---|
 | base | `generator/src/microservice_generator/base/` | by us, in the generator | `templates/`: Jinja2 templates, one per generated file. `runtime/`: plain Python copied verbatim into every generated package. |
-| generated | `out/<service>_generated/` | every run, replaced whole | Abstract routers, services and repositories; Pydantic schemas; SQLAlchemy models; engine factories; `create_app()`. No business logic. |
-| client | `out/<service>/` | first run only, per file | Concrete subclasses of the generated abstracts and `main.py`. Owned by the user. |
+| generated | `out/<project>/<service>_generated/` | every run, replaced whole | Abstract routers, services and repositories; Pydantic schemas; SQLAlchemy models; engine factories; `create_app()`. No business logic. |
+| client | `out/<project>/<service>/` | first run only, per file | Concrete subclasses of the generated abstracts and `main.py`. Owned by the user. |
 
-`<service>` is the application's package name, e.g. `order_service`.
+`<service>` is the application's package name, e.g. `order_service`, and `<project>`
+the same name in kebab-case, e.g. `order-service`. Each application is one project
+directory holding both packages.
 
 ## Generator layout
 
@@ -135,7 +137,8 @@ app = create_app(
 )
 ```
 
-Serve with `uvicorn order_service.main:app`. Without `ORDERS_DB_URL`, the import fails
+Serve with `uvicorn order_service.main:app` from `out/order-service/`. Without
+`ORDERS_DB_URL`, the import fails
 before the server accepts requests.
 
 When the model changes, the generated abstracts change too. A client class that no
@@ -150,4 +153,7 @@ Python's standard `TypeError` naming the missing method. Nothing is silently out
 - Each client file is created with `open(path, 'x')`: it is written if missing and left
   untouched if present. The generator never reads, edits or deletes client files.
 - The output directory may already exist and contain anything; the generator only
-  touches `<service>_generated/` and missing files under `<service>/`.
+  touches `<project>/<service>_generated/` and missing files under
+  `<project>/<service>/`. A symbolically linked project directory is refused, and so is
+  output from the earlier flat layout, which kept both packages directly in the output
+  directory.
