@@ -16,6 +16,8 @@ flowchart LR
 ## Output
 
 ```text
+out/compose.yaml                  every run: database and application services
+out/secrets/<database>-password   yours; Docker secrets
 out/<project>/                    kebab-case, e.g. order-service
   pyproject.toml                  once
   tests/test_startup.py           once
@@ -34,6 +36,7 @@ generator/src/microservice_generator/
   naming.py                     names and collision checks
   views.py                      IR -> view objects the templates read
   render.py                     Jinja2: StrictUndefined, no autoescape, pyrepr filter
+  compose.py                    IR -> Compose services, names and volumes checked
   layout.py                     what to write where
   manifest.py                   dependencies a pyproject.toml lacks
   writer.py                     atomic generated/, create-only client files
@@ -49,6 +52,8 @@ Every model string placed in a literal goes through `pyrepr`.
   forwarding to the implementation.
 - `create_app(**routers)` includes the routers and maps `NotImplementedOperation`
   to 501.
+- `db/session.py` builds engines from `runtime/database.py`, which reads
+  `<DATABASE>_URL` and, if set, `<DATABASE>_PASSWORD_FILE`.
 - A client class missing an abstract method fails at startup with a `TypeError`
   naming it; `tests/test_startup.py` catches this first.
 

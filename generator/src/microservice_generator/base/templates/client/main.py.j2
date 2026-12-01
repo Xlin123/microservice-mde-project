@@ -7,9 +7,14 @@ Serve from the project directory, the one holding this package, with:
     uvicorn {{ service.package }}.main:app
 """
 
+{% if service.databases %}
+import contextlib
+from collections.abc import AsyncGenerator
+
+{% endif %}
 from {{ service.generated_package }}.app import create_app
 {% if service.databases %}
-from {{ service.generated_package }}.db import session
+from {{ service.generated_package }}.db import models, session
 {% endif %}
 {% set modules = [] %}
 {% if service.repositories %}{% set modules = modules + ['repositories'] %}{% endif %}
@@ -35,4 +40,18 @@ from {{ service.package }} import {{ modules | join(', ') }}
 {% if modules or service.databases %}
 
 {% endif %}
+{% if service.databases %}
+
+@contextlib.asynccontextmanager
+async def create_tables(_app: object) -> AsyncGenerator[None]:
+    """Create missing tables when the server starts; existing tables are left as they are."""
+{% for database in service.databases %}
+    models.{{ database.base_class }}.metadata.create_all({{ database.engine_function }})
+{% endfor %}
+    yield
+
+
+{{ call_line('', 'app = create_app', service.router_arguments() + ('lifespan=create_tables',)) }}
+{% else %}
 {{ call_line('', 'app = create_app', service.router_arguments()) }}
+{% endif %}

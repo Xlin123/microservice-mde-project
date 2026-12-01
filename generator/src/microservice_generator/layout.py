@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from microservice_generator import naming
+from microservice_generator import compose, naming
 from microservice_generator.errors import IRError
 from microservice_generator.ir import ApplicationContainer, Entity, System
 from microservice_generator.render import render, runtime_files
@@ -86,6 +86,19 @@ def plan(system: System) -> tuple[ServiceOutput, ...]:
     """
     _check_package_names(system)
     return tuple(_service_output(system, application) for application in system.applications)
+
+
+def plan_root_files(system: System) -> dict[PurePosixPath, str]:
+    """Files generated directly in the output directory and replaced every run."""
+    view = compose.compose_view(system)
+    return {
+        PurePosixPath('compose.yaml'): render(
+            'root/compose.yaml.j2',
+            compose=view,
+            database_user=compose.DATABASE_USER,
+            secrets_directory=compose.SECRETS_DIRECTORY,
+        )
+    }
 
 
 def application_entities(system: System, application: ApplicationContainer) -> tuple[Entity, ...]:

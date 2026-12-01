@@ -23,7 +23,7 @@ def test_generates_a_generated_and_a_client_package_per_application(shop_path, t
 
     assert _run(str(shop_path), str(output)) == 0
 
-    assert sorted(path.name for path in output.iterdir()) == [PROJECT]
+    assert sorted(path.name for path in output.iterdir()) == ['compose.yaml', PROJECT]
     project = output / PROJECT
     assert sorted(path.name for path in project.iterdir()) == [
         'order_service',

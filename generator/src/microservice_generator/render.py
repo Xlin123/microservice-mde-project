@@ -4,6 +4,7 @@ Example:
     source = render('generated/__init__.py.j2', service=service_view(application))
 """
 
+import json
 from importlib import resources
 from pathlib import PurePosixPath
 
@@ -22,6 +23,8 @@ _ENVIRONMENT = jinja2.Environment(
     lstrip_blocks=True,
 )
 _ENVIRONMENT.filters['pyrepr'] = repr
+# A JSON string is a valid YAML scalar, so model strings cannot break out of YAML.
+_ENVIRONMENT.filters['yamlstr'] = json.dumps
 # Must match `line-length` in the ruff configuration generated code is checked with.
 _ENVIRONMENT.globals['line_length'] = 110
 
