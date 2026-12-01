@@ -36,7 +36,6 @@ GENERATED_TEMPLATES = (
     ('generated/db/__init__.py.j2', 'db/__init__.py'),
     ('generated/db/models.py.j2', 'db/models.py'),
     ('generated/db/session.py.j2', 'db/session.py'),
-    ('generated/db/migrate.py.j2', 'db/migrate.py'),
     ('generated/Dockerfile.j2', 'Dockerfile'),
     ('generated/Dockerfile.dockerignore.j2', 'Dockerfile.dockerignore'),
 )

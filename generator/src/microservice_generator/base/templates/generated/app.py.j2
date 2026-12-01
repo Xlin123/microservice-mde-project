@@ -2,6 +2,9 @@
 {% include '_generated_header.j2' %}
 """FastAPI application factory for {{ service.name }}."""
 
+import contextlib
+from collections.abc import Callable
+
 import fastapi
 
 {% if service.routers %}
@@ -10,17 +13,19 @@ from {{ service.generated_package }} import routers
 from {{ service.generated_package }}.runtime import errors
 
 
-{% set entries = namespace(parts=['*'] if service.routers else []) %}
+{% set entries = namespace(parts=['*']) %}
 {% for router in service.routers %}
 {% set entries.parts = entries.parts + [router.cls.attribute ~ ': routers.' ~ router.cls.name] %}
 {% endfor %}
+{% set entries.parts = entries.parts + ['lifespan: Callable[[fastapi.FastAPI], contextlib.AbstractAsyncContextManager[None]] | None = None'] %}
 {{ def_line('', 'create_app', entries.parts, 'fastapi.FastAPI') }}
     """The {{ service.name }} application, serving the given router implementations.
 
     Unimplemented operations answer 501. Redirects for trailing slashes are off, so
-    every URL is exactly the modelled prefix plus path (CON-39).
+    every URL is exactly the modelled prefix plus path (CON-39). `lifespan` runs when
+    the server starts and stops.
     """
-    app = fastapi.FastAPI(title={{ service.name | pyrepr }}, redirect_slashes=False)
+    app = fastapi.FastAPI(title={{ service.name | pyrepr }}, redirect_slashes=False, lifespan=lifespan)
     errors.install_error_handlers(app)
 {% for router in service.routers %}
     app.include_router(routers.{{ router.builder }}({{ router.cls.attribute }}))

@@ -16,7 +16,7 @@ flowchart LR
 ## Output
 
 ```text
-out/compose.yaml                  every run: databases, migrate and app services
+out/compose.yaml                  every run: database and application services
 out/secrets/<database>-password   yours; Docker secrets
 out/<project>/                    kebab-case, e.g. order-service
   pyproject.toml                  once

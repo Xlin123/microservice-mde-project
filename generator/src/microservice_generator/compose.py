@@ -1,8 +1,8 @@
 """The Docker Compose view of a system, for `out/compose.yaml`.
 
 Each database container becomes a PostgreSQL service with a named volume and a
-password secret. Each application becomes its service plus a one-shot migrate
-service that creates its tables. All services share Compose's default network.
+password secret. Each application becomes a service that creates its tables when it
+starts. All services share Compose's default network.
 
 Example:
     view = compose_view(system)
@@ -38,16 +38,14 @@ class DatabaseService:
 
 @dataclass(frozen=True)
 class ApplicationService:
-    """An application, built from its project, and the service migrating its tables.
+    """An application, built from its project.
 
     `environment` holds each database's password-less URL and password file.
     """
 
     name: str
-    migrate_name: str
     project: str
     dockerfile: str
-    migrate_module: str
     host_port: int
     container_port: int
     environment: tuple[tuple[str, str], ...]
@@ -71,7 +69,7 @@ def compose_view(system: System) -> ComposeView:
         'service name',
         [
             *(service.name for service in databases.values()),
-            *(name for service in applications for name in (service.name, service.migrate_name)),
+            *(service.name for service in applications),
         ],
     )
     _check_unique('volume', [service.volume for service in databases.values()])
@@ -121,10 +119,8 @@ def _application_service(
         )
     return ApplicationService(
         name=project,
-        migrate_name=f'{project}-migrate',
         project=project,
         dockerfile=f'{generated_package}/Dockerfile',
-        migrate_module=f'{generated_package}.db.migrate',
         host_port=application.ports.host,
         container_port=application.ports.container,
         environment=tuple(environment),

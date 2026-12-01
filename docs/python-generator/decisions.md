@@ -32,7 +32,7 @@
 | 28 | Primary keys use `autoincrement=False`. | See 37. |
 | 29 | Table and column names are the model names, quoted as needed; over 63 bytes is an error. | PostgreSQL truncates silently (CON-45). |
 | 30 | Each database URL comes only from `<DATABASE>_URL`. If `<DATABASE>_PASSWORD_FILE` is set (a Docker secret), the password is read from it and the URL must not carry one. Errors name variables and paths, never URLs or passwords. Logic in `runtime/database.py`. | Several databases; no credentials in code, env or errors. |
-| 31 | Repositories receive one `Engine` per database they use; `main.py` creates engines at import. Tables aren't created at startup. | Injected dependencies; misconfiguration fails before serving. |
+| 31 | Repositories receive one `Engine` per database they use; `main.py` creates engines at import. `main.py`'s lifespan creates missing tables when the server starts, not on import. | Injected dependencies; misconfiguration fails before serving. One replica, so no race creating tables; imports and the image's checks need no database. |
 | 32 | Relationships name `foreign_keys`; self-references set `remote_side`. Column, key and relationship names must be distinct. | Disambiguates multiple associations. |
 | 33 | Elements have canonical qualified names (`<container>.<class>.<method>`, `.` and `\\` escaped). References are parsed and re-joined; redundant `container` and `role` fields must match their keys. | Catches drift between keys and fields. |
 | 34 | Container names become snake_case packages (`OrderApplication` → `order_application`), and `<DATABASE>_URL` names follow. | Lower-casing alone gives `orderapplication`. |
@@ -52,7 +52,7 @@
 | 48 | `out/compose.yaml` is generated and replaced every run, only over a file starting with the generator's marker, never through a symlink. Model strings are JSON-quoted. Overrides go in `compose.override.yaml`. | Always matches the model; can't clobber or be injected. |
 | 49 | One default network. Services are named in kebab-case; an application reaches only its own databases. Host ports bind to `127.0.0.1`. | The model has no app→app dependency (REL-09). |
 | 50 | Database passwords are Docker secrets from `out/secrets/<database>-password`. PostgreSQL reads `POSTGRES_PASSWORD_FILE`; applications get a password-less URL and `<DATABASE>_PASSWORD_FILE` (30). The database user is `app`. | No credentials in the file, env or code. |
-| 51 | An application with databases gets a one-shot `<project>-migrate` service running `<pkg>_generated.db.migrate` once its databases are healthy; the application starts after it completes. | Schema creation stays out of startup (31). |
+| 51 | Superseded by 31: tables are created when the server starts. | |
 | 52 | Databases have a `pg_isready` healthcheck and applications one on `/openapi.json`; PostgreSQL is pinned by digest. | `docker compose up --wait` returns only once services answer. |
 | 53 | `volume` is a Docker named volume, validated as one. Compose service names and volumes must be unique. | Invalid or shared volumes would fail or corrupt data. |
 

@@ -25,27 +25,6 @@ services:
       retries: 30
 {% endfor %}
 {% for application in compose.applications %}
-{% if application.databases %}
-  {{ application.migrate_name | yamlstr }}:
-    image: {{ application.name | yamlstr }}
-    build:
-      context: {{ ('./' ~ application.project) | yamlstr }}
-      dockerfile: {{ application.dockerfile | yamlstr }}
-    command: ["python", "-m", {{ application.migrate_module | yamlstr }}]
-    environment:
-{% for variable, value in application.environment %}
-      {{ variable | yamlstr }}: {{ value | yamlstr }}
-{% endfor %}
-    secrets:
-{% for secret in application.secrets %}
-      - {{ secret | yamlstr }}
-{% endfor %}
-    depends_on:
-{% for database in application.databases %}
-      {{ database | yamlstr }}:
-        condition: service_healthy
-{% endfor %}
-{% endif %}
   {{ application.name | yamlstr }}:
     image: {{ application.name | yamlstr }}
     build:
@@ -73,8 +52,6 @@ services:
       {{ database | yamlstr }}:
         condition: service_healthy
 {% endfor %}
-      {{ application.migrate_name | yamlstr }}:
-        condition: service_completed_successfully
 {% endif %}
 {% endfor %}
 {% if compose.databases %}

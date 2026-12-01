@@ -1,13 +1,15 @@
-"""Decisions 48 to 53: the generated out/compose.yaml."""
+"""Decisions 31 and 48 to 53: the generated out/compose.yaml and table creation."""
 
 import importlib
 import re
+import secrets
 from pathlib import PurePosixPath
 
 import pytest
 import sqlalchemy
 import yaml
-from conftest import DB, GENERATED, dump, rename_container
+from conftest import DB, PACKAGE, dump, rename_container
+from fastapi.testclient import TestClient
 
 from microservice_generator.cli import main
 from microservice_generator.errors import IRError
@@ -69,7 +71,7 @@ def test_refuses_a_symlinked_compose_file(shop, tmp_path):
 def test_services_are_kebab_case_on_one_network_with_localhost_ports(shop):
     compose = _compose(shop)
 
-    assert set(compose['services']) == {'orders-db', 'order-service', 'order-service-migrate'}
+    assert set(compose['services']) == {'orders-db', 'order-service'}
     assert 'networks' not in compose
     assert compose['services']['order-service']['ports'] == ['127.0.0.1:8001:8080']
     assert compose['services']['orders-db']['ports'] == ['127.0.0.1:5433:5432']
@@ -94,33 +96,6 @@ def test_application_reaches_its_database_by_service_name(shop):
     assert (url.host, url.port, url.database, url.username) == ('orders-db', 5432, 'orders', 'app')
 
 
-def test_migrate_runs_after_the_database_and_before_the_application(shop):
-    services = _compose(shop)['services']
-
-    assert services['order-service-migrate']['command'] == ['python', '-m', f'{GENERATED}.db.migrate']
-    assert services['order-service-migrate']['depends_on'] == {'orders-db': {'condition': 'service_healthy'}}
-    assert services['order-service']['depends_on'] == {
-        'orders-db': {'condition': 'service_healthy'},
-        'order-service-migrate': {'condition': 'service_completed_successfully'},
-    }
-    assert services['order-service-migrate']['build'] == services['order-service']['build']
-
-
-def test_migrate_module_creates_the_tables(generate, shop, monkeypatch, postgres_url):
-    generate(shop)
-    monkeypatch.setenv('ORDERS_DB_URL', postgres_url)
-    migrate = importlib.import_module(f'{GENERATED}.db.migrate')
-
-    migrate.main()
-    migrate.main()
-
-    engine = sqlalchemy.create_engine(postgres_url)
-    try:
-        assert {'Customer', 'Order'} <= set(sqlalchemy.inspect(engine).get_table_names())
-    finally:
-        engine.dispose()
-
-
 def test_every_service_has_a_healthcheck_and_images_are_pinned(shop):
     services = _compose(shop)['services']
 
@@ -138,9 +113,9 @@ def test_rejects_volumes_that_are_not_docker_volume_names(shop, volume):
 
 
 def test_rejects_containers_colliding_as_compose_services(shop):
-    rename_container(shop, DB, 'order-service-migrate')
+    rename_container(shop, DB, 'OrderService')
 
-    with pytest.raises(IRError, match="Compose service name 'order-service-migrate'"):
+    with pytest.raises(IRError, match="Compose service name 'order-service'"):
         plan_root_files(load_system(dump(shop)))
 
 
@@ -153,10 +128,37 @@ def test_model_strings_cannot_break_out_of_the_yaml(shop):
     assert 'injected' not in compose['services']['orders-db']
 
 
-def test_application_without_databases_has_no_migrate_service(shop):
+def test_application_waits_only_for_its_healthy_databases(shop):
     shop['containers']['bare-service'] = {'kind': 'application', 'ports': {'host': 8009, 'container': 8080}}
 
     services = _compose(shop)['services']
 
-    assert 'bare-service-migrate' not in services
+    assert services['order-service']['depends_on'] == {'orders-db': {'condition': 'service_healthy'}}
     assert 'depends_on' not in services['bare-service']
+
+
+@pytest.fixture
+def empty_database(postgres_url):
+    """A URL to a new, empty database in the test server."""
+    name = f'tables_{secrets.token_hex(4)}'
+    admin = sqlalchemy.create_engine(postgres_url, isolation_level='AUTOCOMMIT')
+    with admin.connect() as connection:
+        connection.execute(sqlalchemy.text(f'CREATE DATABASE {name}'))
+    admin.dispose()
+    return sqlalchemy.make_url(postgres_url).set(database=name).render_as_string(hide_password=False)
+
+
+def test_tables_are_created_when_the_server_starts_not_on_import(generate, shop, monkeypatch, empty_database):
+    generate(shop)
+    monkeypatch.setenv('ORDERS_DB_URL', empty_database)
+    main = importlib.import_module(f'{PACKAGE}.main')
+    engine = sqlalchemy.create_engine(empty_database)
+    try:
+        assert sqlalchemy.inspect(engine).get_table_names() == []
+
+        with TestClient(main.app):
+            pass
+
+        assert set(sqlalchemy.inspect(engine).get_table_names()) == {'Customer', 'Order'}
+    finally:
+        engine.dispose()

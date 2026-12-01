@@ -29,18 +29,14 @@ docker build -f order_application_generated/Dockerfile -t order-application .
 ```
 
 Stubs answer 501 until you implement them in `order_application/routers.py`. The image
-builds only if the checks pass. Tables aren't created at startup:
-
-```bash
-uv run python -c 'from order_application_generated.db import models, session; models.OrderDatabaseBase.metadata.create_all(session.order_database_engine())'
-```
+builds only if the checks pass. The server creates missing tables when it starts.
 
 Run the whole system with Docker Compose, from `out/`, after `uv lock` in each project:
 
 ```bash
 mkdir -p secrets && (umask 077; openssl rand -hex 16 > secrets/order-database-password)
-docker compose up --build --wait
-docker compose exec order-application python -m order_application_generated.db.migrate  # exits 0 only if the app reaches its database
+docker compose up --build --wait   # returns once each app is serving, so it reached its databases
+docker compose exec order-database psql -U app -d orders_db -c '\dt'   # the tables the app created
 ```
 
 Design: `docs/python-generator/`.
