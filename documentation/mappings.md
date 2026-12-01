@@ -461,7 +461,7 @@ is an operation on a `«Repository»` class.
 | CON-50 | Method parameters use input or return directions | Parameters of router, service and repository methods | Only `in` and `return` directions are supported; `out` and `inout` are rejected | constraint | Section 5.10 | Implemented |
 | CON-51 | Method has at most one return parameter | Router, service and repository methods | Each method has zero or one owned parameter with direction `return`; zero means no result value | constraint | Section 5.10 | Implemented |
 | CON-52 | Method parameters use supported multiplicities | Parameters of router, service and repository methods | Inputs use `1..1` or `0..1`; returns use `1..1`, `0..1` or `0..*`, with collections allowed for both primitive and entity results | constraint | CON-38, Section 5.10 | Implemented |
-| CON-53 | Method parameter defaults match their declarations | Parameters of router, service and repository methods | Input defaults follow the literal type and nullability rules in Section 5.10; return parameters have no default value | constraint | Section 5.10 | Implemented |
+| CON-53 | Method parameters have no default values | Parameters of router, service and repository methods | No `in` or return parameter has a default value (Section 5.10) | constraint | Section 5.10 | Implemented |
 | CON-54 | Declared method usage connects one caller to one method | Operation-level `Dependency` (REL-16 to REL-19) | Each dependency connects exactly one route or service method to exactly one service or repository method in a permitted direction | constraint | REL-16 to REL-19, Section 5.10 | Implemented |
 | CON-55 | Declared called methods resolve to owned operations | Called operations in REL-16 to REL-19 | Each target resolves to an actual operation owned by the referenced service or repository class, whose signature satisfies CON-49 to CON-53 | constraint | REL-16 to REL-19, Section 5.10 | Implemented |
 
@@ -789,13 +789,11 @@ collection of orders. It does not introduce a separate `List` UML type or a
 collection-valued SQL column. Route path inputs retain the stricter CON-38
 requirements: a required supported primitive, multiplicity `1..1` and no default.
 
-For CON-53, a modeled non-null input default must use a compatible primitive
-literal: `LiteralString` for `String`, `LiteralInteger` for `Integer`,
-`LiteralBoolean` for `Boolean`, or `LiteralReal` for `Real`. `LiteralNull` is
-allowed only for an optional input at `0..1`, including an optional entity input.
-Non-null entity defaults and expression-based defaults require a future mapping
-and are rejected initially. Absence of a default is allowed. Return parameters
-have no modeled defaults; their values are produced by the method implementation.
+CON-53 rejects every parameter default, including compatible primitive literals and
+`LiteralNull`. The system IR and the generator have no representation for defaults,
+so a modeled default would be dropped silently by the transformation. An optional
+input at `0..1` remains valid; it simply has no modeled default. Return parameters
+have no defaults; their values are produced by the method implementation.
 
 Every operation-level dependency identifies one calling operation and one called
 operation. Its direction is route-to-service-method, route-to-repository-method,

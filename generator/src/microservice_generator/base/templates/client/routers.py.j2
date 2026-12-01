@@ -1,0 +1,22 @@
+{% from '_macros.j2' import stub_methods %}
+"""Implementations of {{ service.name }}'s HTTP routers.
+
+Created once by microservice-generator and never overwritten: this file is yours.
+Each stub answers 501 until you implement it. The abstract signatures are in
+{{ service.generated_package }}.routers.
+"""
+{% if service.router_classes %}
+{% set imports = (['schemas', 'routers'] | sort) if service.uses_schemas(service.router_classes) else ['routers'] %}
+
+from {{ service.generated_package }} import {{ imports | join(', ') }}
+{% if service.router_classes | selectattr('methods') | list %}
+from {{ service.generated_package }}.runtime.errors import NotImplementedOperation
+{% endif %}
+{% for cls in service.router_classes %}
+
+
+class {{ cls.implementation }}(routers.{{ cls.name }}):
+    """Implements {{ cls.name }}."""
+{{ stub_methods(cls) }}
+{%- endfor %}
+{% endif %}

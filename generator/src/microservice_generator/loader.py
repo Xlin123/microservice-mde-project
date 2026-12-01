@@ -1,7 +1,12 @@
 """Build a validated `System` from IR text.
 
-The IR format is `documentation/generalized-system-schema.yaml`. Unknown keys are
-rejected rather than ignored, so a typo cannot silently drop part of the model.
+The IR format is `documentation/generalized-system-schema.yaml`; `output/system.yaml`,
+produced from the UML model, is the reference instance. Unknown keys are rejected rather
+than ignored, so a typo cannot silently drop part of the model.
+
+Elements are identified by their canonical qualified names (`qualified.join`):
+containers by name, classes and entities as `<container>.<class>`, and methods as
+`<container>.<class>.<method>`.
 
 Example:
     system = load_system(Path('shop.yaml').read_text(encoding='utf-8'))
@@ -10,7 +15,7 @@ Example:
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from microservice_generator import rules
+from microservice_generator import qualified, rules
 from microservice_generator.errors import IRError
 from microservice_generator.ir import (
     ApplicationContainer,
@@ -90,7 +95,10 @@ class _Node:
         return self.value
 
     def identifier(self) -> str:
-        name = self.string()
+        return self.require_identifier(self.string())
+
+    def require_identifier(self, name: str) -> str:
+        """`name` (this value, or this node's key) if it is a usable Python identifier."""
         if not is_python_identifier(name):
             raise self.fail(f'{name!r} must be an ASCII Python identifier, not a keyword or dunder name')
         return name
@@ -115,6 +123,27 @@ class _Node:
         if len(ids) != len(set(ids)):
             raise self.fail('must not repeat an id')
         return tuple(ids)
+
+    def qualified(self, parts: int, text: str | None = None) -> tuple[str, ...]:
+        """The `parts` segments of this qualified-name value (or of `text`, e.g. a key)."""
+        name = self.string() if text is None else text
+        segments = qualified.split(name)
+        if segments is None or len(segments) != parts:
+            shape = '.'.join(('<container>', '<class>', '<method>')[:parts])
+            raise self.fail(f'{name!r} must be a qualified name of the form {shape}')
+        return segments
+
+    def qualified_list(self, parts: int) -> tuple[str, ...]:
+        """Canonical qualified names from a list, with no repeats."""
+        if not isinstance(self.value, list):
+            raise self.fail('must be a list of qualified names')
+        names = tuple(
+            qualified.join(*_Node(item, f'{self.location}[{index}]').qualified(parts))
+            for index, item in enumerate(self.value)
+        )
+        if len(names) != len(set(names)):
+            raise self.fail('must not repeat a name')
+        return names
 
     def multiplicity(self, allowed: tuple[Multiplicity, ...]) -> Multiplicity:
         choices = ', '.join(f'"{m.value}"' for m in allowed)
@@ -144,16 +173,16 @@ def load_system(text: str) -> System:
     applications, databases = _containers(top['containers'])
     kinds = _class_kinds(top['classes']) if 'classes' in top else {}
     routers, services, repositories, entities = [], [], [], []
-    for class_id, node in top['classes'].entries() if 'classes' in top else ():
-        match kinds[class_id]:
+    for key, node in top['classes'].entries() if 'classes' in top else ():
+        match kinds[key]:
             case 'router':
-                routers.append(_router(class_id, node))
+                routers.append(_router(key, node))
             case 'service':
-                services.append(_service_or_repository(Service, class_id, node))
+                services.append(_service_or_repository(Service, key, node))
             case 'repository':
-                repositories.append(_service_or_repository(Repository, class_id, node))
+                repositories.append(_service_or_repository(Repository, key, node))
             case 'entity':
-                entities.append(_entity(class_id, node))
+                entities.append(_entity(key, node))
 
     system = System(
         name=model_name,
@@ -177,23 +206,22 @@ def _containers(node: _Node) -> tuple[list[ApplicationContainer], list[DatabaseC
         if kind is None:
             raise entry.fail("missing required key 'kind'")
         if kind.value == 'application':
-            fields = entry.fields(('name', 'kind', 'ports'), ('depends_on',))
-            name = fields['name'].string()
-            package = package_name(name)
+            fields = entry.fields(('kind', 'ports'), ('depends_on',))
+            package = package_name(container_id)
             if package is None:
-                raise fields['name'].fail(
-                    f'{name!r} cannot be a Python package name; use letters, digits, "_" and "-"'
+                raise entry.fail(
+                    f'{container_id!r} cannot be a Python package name; use letters, digits, "_" and "-"'
                 )
             depends_on = fields['depends_on'].id_list() if 'depends_on' in fields else ()
             applications.append(
-                ApplicationContainer(container_id, name, package, _ports(fields['ports']), depends_on)
+                ApplicationContainer(container_id, container_id, package, _ports(fields['ports']), depends_on)
             )
         elif kind.value == 'database':
-            fields = entry.fields(('name', 'kind', 'ports', 'database', 'volume'))
+            fields = entry.fields(('kind', 'ports', 'database', 'volume'))
             databases.append(
                 DatabaseContainer(
                     container_id,
-                    fields['name'].string(),
+                    container_id,
                     _ports(fields['ports']),
                     fields['database'].string(),
                     fields['volume'].string(),
@@ -212,59 +240,70 @@ def _ports(node: _Node) -> Ports:
 def _class_kinds(node: _Node) -> dict[str, str]:
     """Every class id with its kind, so references can be checked while building classes."""
     kinds = {}
-    for class_id, entry in node.entries():
+    for key, entry in node.entries():
         if not isinstance(entry.value, dict) or 'kind' not in entry.value:
             raise entry.fail("must be a mapping with a 'kind'")
         kind = entry.child('kind')
         if kind.value not in ('router', 'service', 'repository', 'entity'):
             raise kind.fail('must be "router", "service", "repository" or "entity"')
-        kinds[class_id] = kind.value
+        kinds[key] = kind.value
     return kinds
 
 
-def _router(class_id: str, node: _Node) -> Router:
-    fields = node.fields(('name', 'kind', 'container', 'prefix'), ('depends_on', 'methods'))
+def _class_identity(key: str, entry: _Node, container: _Node) -> tuple[str, str, str]:
+    """(canonical id, class name, container name) for a class keyed `<container>.<class>`."""
+    container_name, class_name = entry.qualified(2, key)
+    if container.string() != container_name:
+        raise container.fail(f'must be {container_name!r}, the container named in the key {key!r}')
+    entry.require_identifier(class_name)
+    return qualified.join(container_name, class_name), class_name, container_name
+
+
+def _router(key: str, node: _Node) -> Router:
+    fields = node.fields(('kind', 'container', 'prefix'), ('depends_on', 'methods'))
+    class_id, name, container = _class_identity(key, node, fields['container'])
     prefix = fields['prefix'].string()
     problem = router_prefix_problem(prefix)
     if problem:
         raise fields['prefix'].fail(f'{prefix!r} {problem}')
-    methods = _methods(fields['methods'], is_router=True) if 'methods' in fields else ()
     return Router(
         id=class_id,
-        name=fields['name'].identifier(),
-        container_id=fields['container'].string(),
+        name=name,
+        container_id=container,
         prefix=prefix,
-        depends_on=fields['depends_on'].id_list() if 'depends_on' in fields else (),
-        methods=methods,
+        depends_on=fields['depends_on'].qualified_list(2) if 'depends_on' in fields else (),
+        methods=_methods(fields['methods'], class_id, is_router=True) if 'methods' in fields else (),
     )
 
 
-def _service_or_repository(kind: type[Service] | type[Repository], class_id: str, node: _Node):
-    fields = node.fields(('name', 'kind', 'container'), ('depends_on', 'methods'))
+def _service_or_repository(kind: type[Service] | type[Repository], key: str, node: _Node):
+    fields = node.fields(('kind', 'container'), ('depends_on', 'methods'))
+    class_id, name, container = _class_identity(key, node, fields['container'])
     return kind(
         id=class_id,
-        name=fields['name'].identifier(),
-        container_id=fields['container'].string(),
-        depends_on=fields['depends_on'].id_list() if 'depends_on' in fields else (),
-        methods=_methods(fields['methods'], is_router=False) if 'methods' in fields else (),
+        name=name,
+        container_id=container,
+        depends_on=fields['depends_on'].qualified_list(2) if 'depends_on' in fields else (),
+        methods=_methods(fields['methods'], class_id, is_router=False) if 'methods' in fields else (),
     )
 
 
-def _methods(node: _Node, is_router: bool) -> tuple[Method, ...]:
+def _methods(node: _Node, class_id: str, is_router: bool) -> tuple[Method, ...]:
     methods = []
-    for method_id, entry in node.entries():
-        fields = entry.fields(('name',), ('calls', 'http', 'parameters', 'returns'))
+    for name, entry in node.entries():
+        fields = entry.fields((), ('calls', 'http', 'parameters', 'returns'))
+        entry.require_identifier(name)
         if is_router and 'http' not in fields:
             raise entry.fail('router methods must have "http" (CON-03)')
         if not is_router and 'http' in fields:
             raise fields['http'].fail('only router methods may have "http"')
         methods.append(
             Method(
-                id=method_id,
-                name=fields['name'].identifier(),
+                id=f'{class_id}.{name}',
+                name=name,
                 parameters=_parameters(fields['parameters']) if 'parameters' in fields else (),
                 returns=_returns(fields['returns']) if 'returns' in fields else None,
-                calls=fields['calls'].id_list() if 'calls' in fields else (),
+                calls=fields['calls'].qualified_list(3) if 'calls' in fields else (),
                 http=_http(fields['http']) if 'http' in fields else None,
             )
         )
@@ -289,15 +328,14 @@ def _type_ref(node: _Node) -> TypeRef:
     try:
         return Primitive(name)
     except ValueError:
-        return EntityRef(name)
+        return EntityRef(qualified.join(*node.qualified(2)))
 
 
 def _parameters(node: _Node) -> tuple[Parameter, ...]:
     parameters = []
     for name, entry in node.entries():
         fields = entry.fields(('type',), ('multiplicity',))
-        if not is_python_identifier(name):
-            raise entry.fail(f'{name!r} must be an ASCII Python identifier, not a keyword or dunder name')
+        entry.require_identifier(name)
         multiplicity = (
             fields['multiplicity'].multiplicity(_INPUT_MULTIPLICITIES)
             if 'multiplicity' in fields
@@ -317,13 +355,13 @@ def _returns(node: _Node) -> Returns:
     return Returns(_type_ref(fields['type']), multiplicity)
 
 
-def _entity(class_id: str, node: _Node) -> Entity:
-    fields = node.fields(('name', 'kind', 'container', 'attributes'), ('associations',))
+def _entity(key: str, node: _Node) -> Entity:
+    fields = node.fields(('kind', 'container', 'attributes'), ('associations',))
+    class_id, name, container = _class_identity(key, node, fields['container'])
     attributes = []
-    for name, entry in fields['attributes'].entries():
+    for attribute_name, entry in fields['attributes'].entries():
         attribute_fields = entry.fields(('type',), ('multiplicity', 'primary_key'))
-        if not is_python_identifier(name):
-            raise entry.fail(f'{name!r} must be an ASCII Python identifier, not a keyword or dunder name')
+        entry.require_identifier(attribute_name)
         try:
             primitive = Primitive(attribute_fields['type'].value)
         except ValueError:
@@ -332,7 +370,7 @@ def _entity(class_id: str, node: _Node) -> Entity:
             ) from None
         attributes.append(
             Attribute(
-                name=name,
+                name=attribute_name,
                 type=primitive,
                 multiplicity=(
                     attribute_fields['multiplicity'].multiplicity(_INPUT_MULTIPLICITIES)
@@ -347,13 +385,15 @@ def _entity(class_id: str, node: _Node) -> Entity:
     associations = []
     for association_id, entry in fields['associations'].entries() if 'associations' in fields else ():
         association_fields = entry.fields(('role', 'target', 'inverse'), ('multiplicity',))
+        if association_fields['role'].value != association_id:
+            raise association_fields['role'].fail(f'must equal its key {association_id!r}')
         inverse_fields = association_fields['inverse'].fields(('role', 'multiplicity'))
         inverse_fields['multiplicity'].multiplicity((Multiplicity.MANY,))
         associations.append(
             Association(
                 id=association_id,
                 role=association_fields['role'].identifier(),
-                target_id=association_fields['target'].string(),
+                target_id=qualified.join(*association_fields['target'].qualified(2)),
                 multiplicity=(
                     association_fields['multiplicity'].multiplicity(_INPUT_MULTIPLICITIES)
                     if 'multiplicity' in association_fields
@@ -364,8 +404,8 @@ def _entity(class_id: str, node: _Node) -> Entity:
         )
     return Entity(
         id=class_id,
-        name=fields['name'].identifier(),
-        container_id=fields['container'].string(),
+        name=name,
+        container_id=container,
         attributes=tuple(attributes),
         associations=tuple(associations),
     )

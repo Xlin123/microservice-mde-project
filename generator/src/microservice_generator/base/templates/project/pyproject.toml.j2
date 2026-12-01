@@ -1,0 +1,53 @@
+# Created once by microservice-generator and never overwritten: this file is yours.
+# Add the dependencies your implementations need, then run `uv lock` and commit
+# uv.lock. Each range starts at the version the generator was tested with and stops
+# before the next release that may break it.
+
+[project]
+name = "{{ project }}"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.165.0,<0.166",
+    "psycopg[binary]>=3.3.9,<4",
+    "pydantic>=2.14.4,<3",
+    "sqlalchemy>=2.1.9,<2.2",
+    "uvicorn>=0.54.0,<0.55",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0,<10",
+    "ruff>=0.17.6,<0.18",
+    "ty>=1.0.0,<1.1",
+]
+
+[tool.uv]
+# The service is run from this directory, not installed.
+package = false
+
+[tool.pytest.ini_options]
+# Tests import the packages from this directory, as uvicorn does.
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = {{ line_length }}
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest reports failures through assert.
+"tests/**" = ["S101"]
+
+[tool.ruff.lint.isort]
+# Imports from the generated package form their own block, after third-party
+# libraries and before this project's own code.
+section-order = ["future", "standard-library", "third-party", "generated", "first-party", "local-folder"]
+
+[tool.ruff.lint.isort.sections]
+generated = ["{{ generated_package }}"]
+
+[tool.ruff.format]
+quote-style = "single"

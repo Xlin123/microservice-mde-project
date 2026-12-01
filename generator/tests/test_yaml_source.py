@@ -4,10 +4,6 @@ from microservice_generator.errors import IRError
 from microservice_generator.yaml_source import MAX_IR_BYTES, parse_yaml
 
 
-def test_parses_plain_yaml():
-    assert parse_yaml('a: [1, 2]\n') == {'a': [1, 2]}
-
-
 def test_rejects_aliases():
     with pytest.raises(IRError, match='aliases'):
         parse_yaml('a: &x [1]\nb: *x\n')

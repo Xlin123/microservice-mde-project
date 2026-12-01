@@ -1,0 +1,22 @@
+{% from '_macros.j2' import stub_methods %}
+"""Implementations of {{ service.name }}'s data-access repositories.
+
+Created once by microservice-generator and never overwritten: this file is yours.
+Each stub answers 501 until you implement it. The abstract signatures are in
+{{ service.generated_package }}.repositories.
+"""
+{% if service.repositories %}
+{% set imports = (['schemas', 'repositories'] | sort) if service.uses_schemas(service.repositories) else ['repositories'] %}
+
+from {{ service.generated_package }} import {{ imports | join(', ') }}
+{% if service.repositories | selectattr('methods') | list %}
+from {{ service.generated_package }}.runtime.errors import NotImplementedOperation
+{% endif %}
+{% for cls in service.repositories %}
+
+
+class {{ cls.implementation }}(repositories.{{ cls.name }}):
+    """Implements {{ cls.name }}."""
+{{ stub_methods(cls) }}
+{%- endfor %}
+{% endif %}

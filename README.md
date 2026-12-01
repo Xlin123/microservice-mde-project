@@ -2,28 +2,39 @@
 
 ## Generating the Python services
 
-`generator/` turns a system IR file (format: `documentation/generalized-system-schema.yaml`)
-into one Python package per application container. It needs [uv](https://docs.astral.sh/uv/).
+Needs [uv](https://docs.astral.sh/uv/). Input is `output/system.yaml` (from `ant -f build.xml`).
 
 ```bash
 cd generator
-uv run microservice-generator tests/fixtures/shop.yaml out
+uv run microservice-generator ../output/system.yaml out
 uv run pytest
 ```
 
-Serve a generated application and open http://127.0.0.1:8000/docs:
+Each application becomes `out/<project>/`, e.g. `out/order-application/`:
+
+- `order_application_generated/`: replaced every run; don't edit.
+- `order_application/`, `pyproject.toml`, `tests/`: created once; yours.
+
+The generator refuses to run if `pyproject.toml` loses a dependency the generated code needs.
+
+From the project directory:
 
 ```bash
-uv run --no-project --with fastapi --with uvicorn \
-    uvicorn order_service.app.main:app --app-dir out
+uv lock                       # once; commit uv.lock
+export ORDER_DATABASE_URL='postgresql+psycopg://<user>:<password>@localhost:5433/orders_db'
+uv run uvicorn order_application.main:app
+uv run ruff check . && uv run ruff format --check . && uv run ty check . && uv run pytest
+docker build -f order_application_generated/Dockerfile -t order-application .
 ```
 
-Routes answer 501 until their service methods are implemented.
+Stubs answer 501 until you implement them in `order_application/routers.py`. The image
+builds only if the checks pass. Tables aren't created at startup:
 
-The output directory must not exist or must be empty. Nothing is written if the IR is
-invalid; the error names the offending IR location and, where relevant, its CON-xx rule.
-Acceptance criteria are in `docs/python-generator/generator.feature`, decisions in
-`docs/python-generator/decisions.md`.
+```bash
+uv run python -c 'from order_application_generated.db import models, session; models.OrderDatabaseBase.metadata.create_all(session.order_database_engine())'
+```
+
+Design: `docs/python-generator/`.
 
 ## Running the EVL validation
 

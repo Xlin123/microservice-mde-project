@@ -1,0 +1,48 @@
+{% from '_macros.j2' import abstract_methods, call_line, constructor, def_line %}
+{% include '_generated_header.j2' %}
+"""Abstract HTTP routers of {{ service.name }} and the functions registering them.
+
+Implement the routers in {{ service.package }}.routers. Each `build_*` function
+registers the modelled routes, so the HTTP interface always matches the model,
+whatever signature an implementation declares.
+"""
+{% if service.routers %}
+
+import abc
+
+import fastapi
+{% set imports = service.imports(service.router_classes) %}
+{% if imports %}
+
+from {{ service.generated_package }} import {{ imports | join(', ') }}
+{% endif %}
+{% if service.has_optional_route_results %}
+from {{ service.generated_package }}.runtime import errors
+{% endif %}
+{% for router in service.routers %}
+
+
+class {{ router.cls.name }}(abc.ABC):
+    """Routes under {{ router.prefix }}."""
+{{ constructor(router.cls, 'routers') }}
+{{- abstract_methods(router.cls) }}
+
+def {{ router.builder }}(implementation: {{ router.cls.name }}) -> fastapi.APIRouter:
+    """An APIRouter serving `implementation` at the modelled paths, in registration order."""
+    if not isinstance(implementation, {{ router.cls.name }}):
+        raise TypeError(f'expected an instance of {{ router.cls.name }}, got {type(implementation).__name__}')
+    router = fastapi.APIRouter(prefix={{ router.prefix | pyrepr }}, tags=[{{ router.cls.name | pyrepr }}])
+{% for route in router.routes %}
+
+{{ call_line('    ', '@router.' ~ route.http_method, route.decorator_arguments()) }}
+{{ def_line('    ', route.method.name, route.method.parameter_list(False), route.returns) }}
+{% if route.should_answer_404_on_none %}
+{{ call_line('        ', 'return errors.found_or_404', route.found_or_404_arguments()) }}
+{% else %}
+{{ call_line('        ', 'return implementation.' ~ route.method.name, route.method.forwarded_arguments()) }}
+{% endif %}
+{% endfor %}
+
+    return router
+{% endfor %}
+{% endif %}

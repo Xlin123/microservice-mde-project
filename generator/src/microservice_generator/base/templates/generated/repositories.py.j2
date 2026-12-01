@@ -1,0 +1,29 @@
+{% from '_macros.j2' import abstract_methods, constructor %}
+{% include '_generated_header.j2' %}
+"""Abstract data-access repositories of {{ service.name }}.
+
+Implement them in {{ service.package }}.repositories.
+"""
+{% if service.repositories %}
+
+from __future__ import annotations
+
+import abc
+{% if service.uses_engines(service.repositories) %}
+
+import sqlalchemy
+{% endif %}
+{% set imports = service.imports(service.repositories, 'repositories') %}
+{% if imports %}
+
+from {{ service.generated_package }} import {{ imports | join(', ') }}
+{% endif %}
+{% for cls in service.repositories %}
+
+
+class {{ cls.name }}(abc.ABC):
+    """The data-access repository {{ cls.name }}."""
+{{ constructor(cls, 'repositories') }}
+{{- abstract_methods(cls) -}}
+{% endfor %}
+{% endif %}

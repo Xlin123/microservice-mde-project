@@ -1,0 +1,38 @@
+{% from '_macros.j2' import call_line %}
+"""Entry point of {{ service.name }}: builds the implementations and the app.
+
+Created once by microservice-generator and never overwritten: this file is yours.
+Serve from the project directory, the one holding this package, with:
+
+    uvicorn {{ service.package }}.main:app
+"""
+
+from {{ service.generated_package }}.app import create_app
+{% if service.databases %}
+from {{ service.generated_package }}.db import session
+{% endif %}
+{% set modules = [] %}
+{% if service.repositories %}{% set modules = modules + ['repositories'] %}{% endif %}
+{% if service.routers %}{% set modules = modules + ['routers'] %}{% endif %}
+{% if service.services %}{% set modules = modules + ['services'] %}{% endif %}
+{% if modules %}
+
+from {{ service.package }} import {{ modules | join(', ') }}
+{% endif %}
+
+{% for database in service.databases %}
+{{ database.engine_function }} = session.{{ database.engine_function }}()
+{% endfor %}
+{% for cls in service.repositories %}
+{{ call_line('', cls.attribute ~ ' = repositories.' ~ cls.implementation, cls.dependency_arguments()) }}
+{% endfor %}
+{% for cls in service.services %}
+{{ call_line('', cls.attribute ~ ' = services.' ~ cls.implementation, cls.dependency_arguments()) }}
+{% endfor %}
+{% for router in service.routers %}
+{{ call_line('', router.cls.attribute ~ ' = routers.' ~ router.cls.implementation, router.cls.dependency_arguments()) }}
+{% endfor %}
+{% if modules or service.databases %}
+
+{% endif %}
+{{ call_line('', 'app = create_app', service.router_arguments()) }}

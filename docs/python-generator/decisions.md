@@ -1,31 +1,51 @@
 # Python generator decisions
 
-## Decided
-
 | # | Decision | Why |
 |---|---|---|
-| 1 | The generator reads `documentation/generalized-system-schema.yaml` (IR version `"1.0"`) as its input format. | It is the team's IR for #8; the generator does not define its own. |
-| 2 | The generator is a uv project in `generator/`, Python 3.13, with PyYAML as its only runtime dependency. Code is emitted with stdlib string building, not a template engine. | One runtime dependency keeps the supply chain small; the output is simple enough not to need Jinja. |
-| 3 | YAML is parsed with a `SafeLoader` subclass that also rejects aliases and duplicate keys, and input is capped at 1 MiB. | Aliases allow exponential expansion; PyYAML silently keeps the last duplicate key. |
-| 4 | Unknown keys anywhere in the IR are errors. | A typo such as `prefx` would otherwise silently drop part of the model. |
-| 5 | Multiplicities must be quoted strings (`"1"`, `"0..1"`, `"0..*"`). | YAML reads unquoted `1` as an integer; accepting both would make the schema ambiguous. |
-| 6 | The rules the generator depends on are rechecked on the IR, citing their CON-xx id: ownership, dependency directions, calls (CON-22, CON-23), path parameters, route uniqueness, router scopes, keys and foreign-key collisions. Docker-only rules (volumes, CON-15 contents) are not rechecked. | The IR is a separate file that can be edited or produced by a faulty transformation; generated code must not be built on a broken model. |
-| 7 | Names are stricter than EVL: ASCII Python identifiers, no dunder names; URL segments use only letters, digits and `. _ ~ -`. | Every accepted string ends up in generated source or file paths. |
-| 8 | One package per application container, named from the container name with `-` → `_`, lower-cased. Names that cannot become a package, or two containers mapping to one package, are errors. | Container names are free text in the model (CON-30 only requires non-empty), so they must not reach the filesystem unchecked. |
-| 9 | Database containers get no package. Their entities are generated inside each application that depends on them. | The database is a PostgreSQL container, not Python code. |
-| 10 | Output goes to a directory that must not exist or must be empty. Files are staged in a sibling temporary directory and moved in with one `rename`. | Failure leaves nothing behind, and existing content is never overwritten. |
-| 11 | The output directory is created with mode `0700` (from `mkdtemp`). | Least privilege; widen with `chmod` if the output is shared. |
-| 12 | The app is created with `redirect_slashes=False`, so `/orders` + `/` is served at `/orders/` only. | The served URL matches the modelled prefix plus path exactly (CON-39). |
-| 13 | Within a router, routes are registered with fixed segments before placeholders at the first differing segment; otherwise model order is kept. | Starlette matches in registration order, so `/{order_id}` would otherwise capture `/latest`. |
-| 14 | Path placeholders are path parameters, other primitive inputs are query parameters, and entity inputs are the JSON body. Optional inputs default to `None`. | Primitive inputs fit in a URL; entities do not. |
-| 15 | Each entity gets one Pydantic schema, `<Entity>Schema`, used for both request and response bodies. It holds scalar columns and foreign-key columns, never nested related objects. | Primary keys are application-supplied (pending Section 6), so input and output shapes are the same. One schema avoids two copies that could drift. |
-| 16 | A route without a return answers 204. Until #14 wires handlers to services, every handler raises a 501 naming its model operation. | A stub must not pretend to succeed. |
-| 17 | Handlers are keyword-only functions named in snake_case, e.g. `getOrder` → `get_order`. Names that collide after conversion, become keywords, or shadow the module's own globals (`fastapi`, `schemas`, `router`, `not_implemented`) are errors. Columns that would shadow `pydantic.BaseModel` attributes are errors too. | Keyword-only parameters keep the model's order when optional inputs precede required ones; collisions must fail rather than silently merge two routes. |
-
-## Open
-
-1. **Regeneration over hand-written code (#14).** Decision 10 refuses a non-empty output
-   directory, which conflicts with regenerating a project that already holds user
-   implementations. Settle the generated/user file split first.
-2. **Parameter defaults (CON-53).** The IR schema has no field for input defaults, so
-   optional inputs cannot carry a modelled default yet.
+| 1 | Input is the IR in `documentation/generalized-system-schema.yaml` (version `"1.0"`). `output/system.yaml`, built from the UML model, is the source of truth; a test generates, lints, serves and migrates it. | Work against what the transformation produces. |
+| 2 | uv project in `generator/`, Python 3.13. Superseded in part by 19. | |
+| 3 | YAML via a `SafeLoader` that rejects aliases and duplicate keys; input capped at 1 MiB. | Aliases expand exponentially; PyYAML keeps the last duplicate silently. |
+| 4 | Unknown IR keys are errors. | A typo would drop part of the model. |
+| 5 | Multiplicities are quoted strings. | Unquoted `1` is an integer. |
+| 6 | Rules the generator relies on are rechecked on the IR, citing CON-xx. | The IR can be hand-edited or mis-transformed. |
+| 7 | Names: ASCII Python identifiers, no dunders; URL segments `[A-Za-z0-9._~-]`. | Every name reaches source or disk. |
+| 8 | One package per application container. Naming superseded by 34. | Container names are free text. |
+| 9 | Database containers get no package; their entities are generated into each dependent application. | A database is not Python code. |
+| 10 | Superseded by 18. | |
+| 11 | The output directory is created `0700`. | Least privilege. |
+| 12 | `redirect_slashes=False`. | Served URL = prefix + path exactly (CON-39). |
+| 13 | Routes register fixed segments before placeholders. | `/{id}` would capture `/latest`. |
+| 14 | Placeholders are path parameters, other primitives query parameters, entities the JSON body. Optional inputs default to `None`. | Entities don't fit in a URL. |
+| 15 | One Pydantic schema per entity for requests and responses: scalar and foreign-key columns, no nesting. | Keys are app-supplied (37), so shapes match. |
+| 16 | A route without a return answers 204. | |
+| 17 | Handlers are keyword-only snake_case functions. Collisions, keywords and shadowed module globals or `BaseModel` attributes are errors. | Collisions must fail, not merge. |
+| 18 | Generation gap: `base/` (templates, runtime), `<pkg>_generated/` (no logic; staged and swapped in with `rename` every run), `<pkg>/` (scaffolded once). Layout superseded by 39. | Regeneration never destroys hand-written code. |
+| 19 | Code is rendered from Jinja2 templates; Python builds view objects, never source text. | Templates show the output as it looks. |
+| 20 | Shared runtime code lives in `base/runtime/` and is copied verbatim. | Real, linted, testable code. |
+| 21 | `create_app(**routers)` is generated; the client `main.py` builds implementations and calls it. | Wiring stays generated. |
+| 22 | Routers are abstract classes. | Input-to-service binding isn't modelled. |
+| 23 | Stubs raise `NotImplementedOperation` → 501 naming the operation. Other `NotImplementedError`s stay 500 without detail. | No fake success; no leaked library messages. |
+| 24 | `build_<router>()` registers generated wrappers with the modelled signatures, never the implementation's methods, and rejects non-router objects. | An implementation can't change the HTTP interface. |
+| 25 | `main.py` builds repositories, then services in dependency order, then routers. Service cycles are errors. | Constructor injection can't build a cycle. |
+| 26 | Generated and client code pass ruff check and format. Model names shadowing generated names are errors. | Shadowing breaks imports or calls. |
+| 27 | One declarative base per database. | `create_all` must stay within one database. |
+| 28 | Primary keys use `autoincrement=False`. | See 37. |
+| 29 | Table and column names are the model names, quoted as needed; over 63 bytes is an error. | PostgreSQL truncates silently (CON-45). |
+| 30 | Each database URL comes only from `<DATABASE>_URL`; a missing variable names the variable, never the URL. | Several databases; no credentials in code. |
+| 31 | Repositories receive one `Engine` per database they use; `main.py` creates engines at import. Tables aren't created at startup. | Injected dependencies; misconfiguration fails before serving. |
+| 32 | Relationships name `foreign_keys`; self-references set `remote_side`. Column, key and relationship names must be distinct. | Disambiguates multiple associations. |
+| 33 | Elements have canonical qualified names (`<container>.<class>.<method>`, `.` and `\\` escaped). References are parsed and re-joined; redundant `container` and `role` fields must match their keys. | Catches drift between keys and fields. |
+| 34 | Container names become snake_case packages (`OrderApplication` → `order_application`), and `<DATABASE>_URL` names follow. | Lower-casing alone gives `orderapplication`. |
+| 35 | Templates wrap long `def`s and calls: one line within 110 characters, else one entry per line with a trailing comma. | ruff format keeps both. |
+| 36 | A `0..1` route result of `None` answers 404 (`errors.found_or_404`); the route declares the type without `None`. | REST lookups; use `0..*` for an empty 200. |
+| 37 | The application supplies primary-key values. | Keeps 15's single schema valid. |
+| 38 | No parameter defaults: the EVL rejects them (CON-53). | The IR has nowhere to carry them. |
+| 39 | Each application is a project directory in kebab-case (`order-application/`), starting and ending with a letter or digit, holding both packages. | One application = one project = one image. |
+| 40 | The writer refuses flat-layout leftovers and a symlinked project directory before writing anything, and never follows a symlinked client path. | Two copies of client code; writes outside the output. |
+| 41 | Each project gets a `pyproject.toml`, scaffolded once: fastapi, pydantic, sqlalchemy, `psycopg[binary]`, uvicorn; dev pytest, ruff, ty. | Declared dependencies, editable by the user. |
+| 42 | Ranges run from the version in `generator/uv.lock` to the next possibly breaking release; a test enforces it. The user commits `uv.lock`. | Tested versions; the lock pins the rest. |
+| 43 | Code is checked with the project's ruff config (plus `S` rules) and ty. `<pkg>_generated` imports form their own isort section. | One import order valid under both configs. |
+| 44 | Regeneration fails, naming them, if the project's `pyproject.toml` lacks a dependency the template lists, by name and group. Read no-follow, capped at 1 MiB. | Missing imports would only fail at runtime. |
+| 45 | Each project scaffolds `tests/test_startup.py`, which builds the app. | A missing method fails a test, not production. |
+| 46 | `<pkg>_generated/Dockerfile`: `check` (sync, ruff, ty, pytest) must pass before `runtime` (no dev deps, uid 10001, modelled port). Base images pinned by digest. | No image without passing checks. |
+| 47 | `Dockerfile.dockerignore` is an allowlist. | Secrets and caches stay out of the context. |
