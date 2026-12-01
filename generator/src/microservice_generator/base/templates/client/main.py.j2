@@ -1,3 +1,4 @@
+{% from '_macros.j2' import call_line %}
 """Entry point of {{ service.name }}: builds the implementations and the app.
 
 Created once by microservice-generator and never overwritten: this file is yours.
@@ -23,15 +24,15 @@ from {{ service.package }} import {{ modules | join(', ') }}
 {{ database.engine_function }} = session.{{ database.engine_function }}()
 {% endfor %}
 {% for cls in service.repositories %}
-{{ cls.attribute }} = repositories.{{ cls.implementation }}({% for dependency in cls.dependencies %}{{ dependency.name }}={{ dependency.name }}{% if not loop.last %}, {% endif %}{% endfor %})
+{{ call_line('', cls.attribute ~ ' = repositories.' ~ cls.implementation, cls.dependency_arguments()) }}
 {% endfor %}
 {% for cls in service.services %}
-{{ cls.attribute }} = services.{{ cls.implementation }}({% for dependency in cls.dependencies %}{{ dependency.name }}={{ dependency.name }}{% if not loop.last %}, {% endif %}{% endfor %})
+{{ call_line('', cls.attribute ~ ' = services.' ~ cls.implementation, cls.dependency_arguments()) }}
 {% endfor %}
 {% for router in service.routers %}
-{{ router.cls.attribute }} = routers.{{ router.cls.implementation }}({% for dependency in router.cls.dependencies %}{{ dependency.name }}={{ dependency.name }}{% if not loop.last %}, {% endif %}{% endfor %})
+{{ call_line('', router.cls.attribute ~ ' = routers.' ~ router.cls.implementation, router.cls.dependency_arguments()) }}
 {% endfor %}
 {% if modules or service.databases %}
 
 {% endif %}
-app = create_app({% for router in service.routers %}{{ router.cls.attribute }}={{ router.cls.attribute }}{% if not loop.last %}, {% endif %}{% endfor %})
+{{ call_line('', 'app = create_app', service.router_arguments()) }}

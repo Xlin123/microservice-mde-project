@@ -43,8 +43,8 @@ def _class_location(class_id: str) -> str:
     return f'classes.{class_id}'
 
 
-def _method_location(class_id: str, method_id: str) -> str:
-    return f'classes.{class_id}.methods.{method_id}'
+def _method_location(class_id: str, method_name: str) -> str:
+    return f'classes.{class_id}.methods.{method_name}'
 
 
 def _duplicates(values) -> list:
@@ -146,7 +146,7 @@ def _check_method_types(system: System) -> None:
     entity_ids = {entity.id for entity in system.entities}
     for owner in (*system.routers, *system.services, *system.repositories):
         for method in owner.methods:
-            location = _method_location(owner.id, method.id)
+            location = _method_location(owner.id, method.name)
             types = [(f'parameters.{p.name}', p.type) for p in method.parameters]
             if method.returns:
                 types.append(('returns', method.returns.type))
@@ -166,14 +166,14 @@ def _check_calls(system: System) -> None:
         for method in repository.methods:
             if method.calls:
                 raise IRError(
-                    f'{_method_location(repository.id, method.id)}.calls',
+                    f'{_method_location(repository.id, method.name)}.calls',
                     'repository methods must not call other methods (CON-54)',
                 )
     for caller in (*system.routers, *system.services):
         called_classes = set()
         for method in caller.methods:
             for callee_id in method.calls:
-                location = f'{_method_location(caller.id, method.id)}.calls'
+                location = f'{_method_location(caller.id, method.name)}.calls'
                 callee = callee_owner.get(callee_id)
                 if callee is None:
                     raise IRError(location, f'{callee_id!r} is not a service or repository method (CON-55)')
@@ -195,7 +195,7 @@ def _check_routes(system: System) -> None:
         seen = {}
         for router in system.routers_of(application):
             for method in router.methods:
-                location = _method_location(router.id, method.id)
+                location = _method_location(router.id, method.name)
                 _check_path_parameters(method, location)
                 key = (method.http.method, route_pattern(router.prefix, method.http.path))
                 if key in seen:

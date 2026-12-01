@@ -1,22 +1,41 @@
-{#- Signature of a method view: "(self, *, a: int, b: str | None = None) -> T". -#}
-{% macro signature(method, with_self=True) -%}
-({% if with_self %}self{% endif %}
-{%- if method.parameters %}{% if with_self %}, {% endif %}*
-{%- for parameter in method.parameters %}, {{ parameter.name }}: {{ parameter.annotation }}
-{%- if parameter.optional %} = None{% endif %}{% endfor %}{% endif %}) -> {{ method.returns }}
+{#- A def line that fits on one line, or else one entry per line with a trailing comma,
+    which ruff format keeps as written. -#}
+{% macro def_line(indent, name, parts, returns, suffix=':') -%}
+{%- set one = indent ~ 'def ' ~ name ~ '(' ~ parts | join(', ') ~ ') -> ' ~ returns ~ suffix -%}
+{%- if one | length <= line_length -%}
+{{ one }}
+{%- else -%}
+{{ indent }}def {{ name }}(
+{% for part in parts %}
+{{ indent }}    {{ part }},
+{% endfor %}
+{{ indent }}) -> {{ returns }}{{ suffix }}
+{%- endif -%}
 {%- endmacro %}
 
-{#- Keyword arguments forwarding every parameter: "a=a, b=b". -#}
-{% macro forward(method) -%}
-{% for parameter in method.parameters %}{{ parameter.name }}={{ parameter.name }}{% if not loop.last %}, {% endif %}{% endfor %}
+{#- A call `prefix(arguments)`, wrapped like def_line when it does not fit. -#}
+{% macro call_line(indent, prefix, arguments) -%}
+{%- set one = indent ~ prefix ~ '(' ~ arguments | join(', ') ~ ')' -%}
+{%- if one | length <= line_length -%}
+{{ one }}
+{%- else -%}
+{{ indent }}{{ prefix }}(
+{% for argument in arguments %}
+{{ indent }}    {{ argument }},
+{% endfor %}
+{{ indent }})
+{%- endif -%}
 {%- endmacro %}
 
 {#- Constructor storing each dependency; omitted when there are none. -#}
 {% macro constructor(cls, own_module) %}
 {% if cls.dependencies %}
+{% set entries = namespace(parts=['self', '*']) %}
+{% for dependency in cls.dependencies %}
+{% set entries.parts = entries.parts + [dependency.name ~ ': ' ~ ('' if dependency.module == own_module else dependency.module ~ '.') ~ dependency.class_name] %}
+{% endfor %}
 
-    def __init__(self, *
-{%- for dependency in cls.dependencies %}, {{ dependency.name }}: {% if dependency.module != own_module %}{{ dependency.module }}.{% endif %}{{ dependency.class_name }}{% endfor %}) -> None:
+{{ def_line('    ', '__init__', entries.parts, 'None') }}
 {% for dependency in cls.dependencies %}
         self.{{ dependency.name }} = {{ dependency.name }}
 {% endfor %}
@@ -28,7 +47,7 @@
 {% for method in cls.methods %}
 
     @abc.abstractmethod
-    def {{ method.name }}{{ signature(method) }}: ...
+{{ def_line('    ', method.name, method.parameter_list(True), method.returns, ': ...') }}
 {% endfor %}
 {% endmacro %}
 
@@ -36,7 +55,7 @@
 {% macro stub_methods(cls) %}
 {% for method in cls.methods %}
 
-    def {{ method.name }}{{ signature(method) }}:
+{{ def_line('    ', method.name, method.parameter_list(True), method.returns) }}
         raise NotImplementedOperation({{ method.operation | pyrepr }})
 {% endfor %}
 {% endmacro %}

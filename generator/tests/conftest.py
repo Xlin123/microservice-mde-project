@@ -17,6 +17,13 @@ from microservice_generator.writer import write_output
 SHOP_PATH = Path(__file__).parent / 'fixtures' / 'shop.yaml'
 PACKAGE = 'order_service'
 GENERATED = 'order_service_generated'
+APP = 'order-service'
+DB = 'orders-db'
+ROUTER = 'order-service.OrdersRouter'
+SERVICE = 'order-service.OrderService'
+REPOSITORY = 'order-service.OrderRepository'
+CUSTOMER = 'orders-db.Customer'
+ORDER = 'orders-db.Order'
 POSTGRES_IMAGE = 'postgres:17-alpine'
 POSTGRES_READY_TIMEOUT_S = 60
 
@@ -34,6 +41,48 @@ def shop() -> dict:
 
 def dump(data: dict) -> str:
     return yaml.safe_dump(data, sort_keys=False)
+
+
+def rename_key(mapping: dict, old: str, new: str) -> None:
+    """Rename a key in place, keeping its position, since the IR's order is significant."""
+    items = list(mapping.items())
+    mapping.clear()
+    mapping.update((new if key == old else key, value) for key, value in items)
+
+
+def rename_class(data: dict, old: str, new: str) -> None:
+    """Rename a class key and every qualified reference to it or to its methods."""
+    rename_key(data['classes'], old, new)
+    _replace_references(
+        data, lambda text: new + text[len(old) :] if text == old or text.startswith(f'{old}.') else text
+    )
+
+
+def rename_container(data: dict, old: str, new: str) -> None:
+    """Rename a container and every reference to it, escaping `.` in qualified names."""
+    escaped = new.replace('\\', '\\\\').replace('.', '\\.')
+    rename_key(data['containers'], old, new)
+    for key in [key for key in data['classes'] if key.startswith(f'{old}.')]:
+        rename_key(data['classes'], key, escaped + key[len(old) :])
+    _replace_references(data, lambda text: escaped + text[len(old) :] if text.startswith(f'{old}.') else text)
+    for value in (*data['containers'].values(), *data['classes'].values()):
+        if value.get('container') == old:
+            value['container'] = new
+        if 'depends_on' in value:
+            value['depends_on'] = [new if item == old else item for item in value['depends_on']]
+
+
+def _replace_references(node: object, replace) -> None:
+    """Apply `replace` to every qualified reference: types, targets, depends_on and calls."""
+    if not isinstance(node, dict):
+        return
+    for key, value in node.items():
+        if key in ('type', 'target') and isinstance(value, str):
+            node[key] = replace(value)
+        elif key in ('depends_on', 'calls') and isinstance(value, list):
+            node[key] = [replace(item) for item in value]
+        else:
+            _replace_references(value, replace)
 
 
 def _forget_generated_modules() -> None:

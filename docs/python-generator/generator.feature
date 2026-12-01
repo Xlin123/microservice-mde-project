@@ -8,8 +8,10 @@
 # fields and on #13 for the routes it wires to stubs.
 #
 # Model semantics come from documentation/mappings.md (MAP-xx, REL-xx, SQL-xx,
-# CON-xx). The IR format is documentation/generalized-system-schema.yaml; steps
-# name IR concepts rather than its keys. Decisions are in decisions.md.
+# CON-xx). The IR format is documentation/generalized-system-schema.yaml, and
+# output/system.yaml, generated from the UML model, is the source of truth
+# (generator/tests/test_system_yaml.py). Steps name IR concepts rather than its keys.
+# Decisions are in decisions.md.
 #
 # Tags:
 #   @needs-decision  depends on an open item in mappings.md Section 6 or a

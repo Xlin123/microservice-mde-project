@@ -12,7 +12,7 @@ from pathlib import Path
 
 import fastapi
 import pytest
-from conftest import GENERATED, PACKAGE, dump
+from conftest import GENERATED, ORDER, PACKAGE, ROUTER, SERVICE, dump
 from fastapi.testclient import TestClient
 
 from microservice_generator.errors import IRError
@@ -35,8 +35,8 @@ def _openapi(client: TestClient) -> dict:
     return client.get('/openapi.json').json()['paths']
 
 
-def _add_route(shop: dict, method_id: str, route: dict) -> None:
-    shop['classes']['orders_router']['methods'][method_id] = route
+def _add_route(shop: dict, name: str, route: dict) -> None:
+    shop['classes'][ROUTER]['methods'][name] = route
 
 
 @pytest.fixture(autouse=True)
@@ -102,13 +102,12 @@ def test_non_path_primitive_inputs_are_required_query_parameters(client):
 def test_optional_inputs_are_optional_query_parameters(generate, shop):
     _add_route(
         shop,
-        'orders_router_search',
+        'searchOrders',
         {
-            'name': 'searchOrders',
-            'calls': ['order_service_list'],
+            'calls': ['order-service.OrderService.listOrders'],
             'http': {'method': 'GET', 'path': '/search'},
             'parameters': {'status': {'type': 'String', 'multiplicity': '0..1'}},
-            'returns': {'type': 'order', 'multiplicity': '0..*'},
+            'returns': {'type': ORDER, 'multiplicity': '0..*'},
         },
     )
     client = _scaffolded_client(generate, shop)
@@ -122,13 +121,12 @@ def test_optional_inputs_are_optional_query_parameters(generate, shop):
 def test_entity_inputs_are_the_json_body(generate, shop):
     _add_route(
         shop,
-        'orders_router_replace',
+        'replaceOrder',
         {
-            'name': 'replaceOrder',
-            'calls': ['order_service_create'],
+            'calls': [f'{SERVICE}.createOrder'],
             'http': {'method': 'PUT', 'path': '/{order_id}'},
-            'parameters': {'order_id': {'type': 'Integer'}, 'order': {'type': 'order'}},
-            'returns': {'type': 'order'},
+            'parameters': {'order_id': {'type': 'Integer'}, 'order': {'type': ORDER}},
+            'returns': {'type': ORDER},
         },
     )
     client = _scaffolded_client(generate, shop)
@@ -141,12 +139,11 @@ def test_entity_inputs_are_the_json_body(generate, shop):
 def test_fixed_segments_are_registered_before_placeholders(generate, shop):
     _add_route(
         shop,
-        'orders_router_latest',
+        'latestOrder',
         {
-            'name': 'latestOrder',
-            'calls': ['order_service_list'],
+            'calls': ['order-service.OrderService.listOrders'],
             'http': {'method': 'GET', 'path': '/latest'},
-            'returns': {'type': 'order'},
+            'returns': {'type': ORDER},
         },
     )
     client = _scaffolded_client(generate, shop)
@@ -242,15 +239,14 @@ def test_constructors_take_the_modelled_dependencies(generate, shop):
 
 
 def test_service_to_service_dependencies_are_built_in_order(generate, shop):
-    shop['classes']['pricing_service'] = {
-        'name': 'PricingService',
+    shop['classes']['order-service.PricingService'] = {
         'kind': 'service',
-        'container': 'order_service',
-        'methods': {'pricing_service_total': {'name': 'total', 'returns': {'type': 'Real'}}},
+        'container': 'order-service',
+        'methods': {'total': {'returns': {'type': 'Real'}}},
     }
-    order_service = shop['classes']['order_service_class']
-    order_service['depends_on'].append('pricing_service')
-    order_service['methods']['order_service_create']['calls'].append('pricing_service_total')
+    order_service = shop['classes'][SERVICE]
+    order_service['depends_on'].append('order-service.PricingService')
+    order_service['methods']['createOrder']['calls'].append('order-service.PricingService.total')
     # PricingService is declared after OrderService, so main.py must reorder them.
     client = _scaffolded_client(generate, shop)
     main = _import(f'{PACKAGE}.main')
@@ -260,16 +256,15 @@ def test_service_to_service_dependencies_are_built_in_order(generate, shop):
 
 
 def test_rejects_cyclic_service_dependencies(shop):
-    shop['classes']['pricing_service'] = {
-        'name': 'PricingService',
+    shop['classes']['order-service.PricingService'] = {
         'kind': 'service',
-        'container': 'order_service',
-        'depends_on': ['order_service_class'],
-        'methods': {'pricing_service_total': {'name': 'total', 'calls': ['order_service_get']}},
+        'container': 'order-service',
+        'depends_on': [SERVICE],
+        'methods': {'total': {'calls': [f'{SERVICE}.getOrder']}},
     }
-    order_service = shop['classes']['order_service_class']
-    order_service['depends_on'].append('pricing_service')
-    order_service['methods']['order_service_create']['calls'].append('pricing_service_total')
+    order_service = shop['classes'][SERVICE]
+    order_service['depends_on'].append('order-service.PricingService')
+    order_service['methods']['createOrder']['calls'].append('order-service.PricingService.total')
 
     with pytest.raises(IRError, match='cycle'):
         plan(load_system(dump(shop)))
@@ -279,9 +274,8 @@ def test_regeneration_keeps_client_code_and_reports_new_abstract_methods(generat
     output = generate(shop)
     services_file = output / PACKAGE / 'services.py'
     services_file.write_text(services_file.read_text(encoding='utf-8') + '\n# my edit\n', encoding='utf-8')
-    shop['classes']['order_service_class']['methods']['order_service_count'] = {
-        'name': 'countOrders',
-        'calls': ['order_repository_find_all'],
+    shop['classes'][SERVICE]['methods']['countOrders'] = {
+        'calls': ['order-service.OrderRepository.findAll'],
         'returns': {'type': 'Integer'},
     }
 
@@ -315,7 +309,7 @@ def test_generated_and_client_code_pass_ruff(generate, shop):
 
 
 def test_entity_schemas_hold_columns_and_foreign_keys(generate, shop):
-    shop['classes']['order']['associations']['order_customer']['multiplicity'] = '0..1'
+    shop['classes'][ORDER]['associations']['customer']['multiplicity'] = '0..1'
     generate(shop)
 
     schemas = _import(f'{GENERATED}.schemas')

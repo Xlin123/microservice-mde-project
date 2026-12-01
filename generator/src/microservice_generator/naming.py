@@ -9,14 +9,11 @@ Example:
     assert snake_case('HTTPServer') == 'http_server'
 """
 
-import re
 from collections import Counter
 
 from microservice_generator.errors import IRError
 from microservice_generator.ir import ApplicationContainer, DatabaseContainer, Entity, Repository, System
-from microservice_generator.syntax import is_python_identifier, package_name
-
-_WORD_BOUNDARY = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
+from microservice_generator.syntax import is_python_identifier, package_name, snake_case
 
 GENERATED_NAMES = frozenset(
     {
@@ -69,11 +66,6 @@ SQLALCHEMY_RESERVED = frozenset({'metadata', 'registry', 'type_annotation_map'})
 
 POSTGRES_IDENTIFIER_MAX_BYTES = 63
 """PostgreSQL silently truncates longer identifiers, which could merge two names."""
-
-
-def snake_case(name: str) -> str:
-    """Split camelCase and PascalCase words with `_` and lower-case the result."""
-    return _WORD_BOUNDARY.sub('_', name).lower()
 
 
 def schema_name(entity: Entity) -> str:
@@ -146,7 +138,7 @@ def check_application(
         if isinstance(owner, Repository):
             dependencies |= {engine_function(database) for database in repository_databases(system, owner)}
         for method in owner.methods:
-            method_location = f'{location}.methods.{method.id}'
+            method_location = f'{location}.methods.{method.name}'
             function = snake_case(method.name)
             _require_identifier(function, f'{method_location}.name', method.name)
             _require_free(function, f'{method_location}.name')

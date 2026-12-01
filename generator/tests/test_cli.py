@@ -1,7 +1,7 @@
 import filecmp
 
 import pytest
-from conftest import dump
+from conftest import ROUTER, dump
 
 from microservice_generator.cli import main
 from microservice_generator.layout import MARKER_FILE
@@ -110,14 +110,14 @@ def test_missing_ir_file(tmp_path, capsys):
 
 
 def test_invalid_ir_writes_nothing(shop, tmp_path, capsys):
-    shop['classes']['orders_router']['prefix'] = '/orders/'
+    shop['classes'][ROUTER]['prefix'] = '/orders/'
     ir = tmp_path / 'bad.yaml'
     ir.write_text(dump(shop), encoding='utf-8')
     output = tmp_path / 'out'
 
     assert _run(str(ir), str(output)) == 1
 
-    assert 'classes.orders_router.prefix' in capsys.readouterr().err
+    assert 'classes.order-service.OrdersRouter.prefix' in capsys.readouterr().err
     assert _tree(tmp_path) == ['bad.yaml']
 
 
@@ -131,7 +131,7 @@ def test_non_utf8_ir(tmp_path, capsys):
 
 @pytest.mark.parametrize('name', ['../escape', '/etc/passwd'])
 def test_escaping_container_names_write_nothing(shop, tmp_path, name):
-    shop['containers']['order_service']['name'] = name
+    shop['containers'][name] = {'kind': 'application', 'ports': {'host': 8002, 'container': 8080}}
     ir = tmp_path / 'bad.yaml'
     ir.write_text(dump(shop), encoding='utf-8')
 
@@ -140,8 +140,7 @@ def test_escaping_container_names_write_nothing(shop, tmp_path, name):
 
 
 def test_rejects_an_application_named_like_another_generated_package(shop, tmp_path, capsys):
-    shop['containers']['shadow'] = {
-        'name': 'order-service-generated',
+    shop['containers']['order-service-generated'] = {
         'kind': 'application',
         'ports': {'host': 8002, 'container': 8080},
     }

@@ -1,4 +1,4 @@
-{% from '_macros.j2' import abstract_methods, constructor, forward, signature %}
+{% from '_macros.j2' import abstract_methods, call_line, constructor, def_line %}
 {% include '_generated_header.j2' %}
 """Abstract HTTP routers of {{ service.name }} and the functions registering them.
 
@@ -32,8 +32,8 @@ def {{ router.builder }}(implementation: {{ router.cls.name }}) -> fastapi.APIRo
 {% for route in router.routes %}
 
     @router.{{ route.http_method }}({{ route.path | pyrepr }}{% if route.status_code %}, status_code={{ route.status_code }}{% endif %})
-    def {{ route.method.name }}{{ signature(route.method, with_self=False) }}:
-        return implementation.{{ route.method.name }}({{ forward(route.method) }})
+{{ def_line('    ', route.method.name, route.method.parameter_list(False), route.method.returns) }}
+{{ call_line('        ', 'return implementation.' ~ route.method.name, route.method.forwarded_arguments()) }}
 {% endfor %}
 
     return router

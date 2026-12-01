@@ -22,6 +22,8 @@ _ENVIRONMENT = jinja2.Environment(
     lstrip_blocks=True,
 )
 _ENVIRONMENT.filters['pyrepr'] = repr
+# Must match `line-length` in the ruff configuration generated code is checked with.
+_ENVIRONMENT.globals['line_length'] = 110
 
 
 def render(template: str, **context: object) -> str:

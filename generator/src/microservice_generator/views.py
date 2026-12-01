@@ -64,6 +64,11 @@ class FieldView:
     annotation: str
     optional: bool
 
+    @property
+    def declaration(self) -> str:
+        """`name: annotation`, with ` = None` when optional."""
+        return f'{self.name}: {self.annotation}{" = None" if self.optional else ""}'
+
 
 @dataclass(frozen=True)
 class SchemaView:
@@ -85,6 +90,17 @@ class MethodView:
     parameters: tuple[FieldView, ...]
     returns: str
     uses_schemas: bool
+
+    def parameter_list(self, with_self: bool) -> tuple[str, ...]:
+        """The entries between the parentheses: `self`, `*`, then each declaration."""
+        head = ('self',) if with_self else ()
+        if not self.parameters:
+            return head
+        return (*head, '*', *(parameter.declaration for parameter in self.parameters))
+
+    def forwarded_arguments(self) -> tuple[str, ...]:
+        """Keyword arguments passing every parameter on: `name=name`."""
+        return tuple(f'{parameter.name}={parameter.name}' for parameter in self.parameters)
 
 
 @dataclass(frozen=True)
@@ -118,6 +134,10 @@ class ClassView:
     attribute: str
     dependencies: tuple[DependencyView, ...]
     methods: tuple[MethodView, ...]
+
+    def dependency_arguments(self) -> tuple[str, ...]:
+        """Keyword arguments passing each dependency by its variable: `name=name`."""
+        return tuple(f'{dependency.name}={dependency.name}' for dependency in self.dependencies)
 
 
 @dataclass(frozen=True)
@@ -208,6 +228,10 @@ class ServiceView:
 
     def uses_schemas(self, classes: tuple[ClassView, ...]) -> bool:
         return any(method.uses_schemas for cls in classes for method in cls.methods)
+
+    def router_arguments(self) -> tuple[str, ...]:
+        """Keyword arguments passing each router implementation to `create_app`."""
+        return tuple(f'{router.cls.attribute}={router.cls.attribute}' for router in self.routers)
 
     @property
     def router_classes(self) -> tuple[ClassView, ...]:

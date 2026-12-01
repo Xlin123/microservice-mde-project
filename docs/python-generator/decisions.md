@@ -4,7 +4,7 @@
 
 | # | Decision | Why |
 |---|---|---|
-| 1 | The generator reads `documentation/generalized-system-schema.yaml` (IR version `"1.0"`) as its input format. | It is the team's IR for #8; the generator does not define its own. |
+| 1 | The generator reads the IR format in `documentation/generalized-system-schema.yaml` (version `"1.0"`). `output/system.yaml`, produced from the UML model by `build.xml`, is the source of truth: a test generates it, checks the output with ruff, serves it, and creates its tables in PostgreSQL, deriving every expectation from the file. | It is the team's IR for #8, and the generator must work against what the transformation actually produces, not only against hand-written samples. |
 | 2 | The generator is a uv project in `generator/`, Python 3.13, with PyYAML as its only runtime dependency. Code is emitted with stdlib string building, not a template engine. | One runtime dependency keeps the supply chain small; the output is simple enough not to need Jinja. |
 | 3 | YAML is parsed with a `SafeLoader` subclass that also rejects aliases and duplicate keys, and input is capped at 1 MiB. | Aliases allow exponential expansion; PyYAML silently keeps the last duplicate key. |
 | 4 | Unknown keys anywhere in the IR are errors. | A typo such as `prefx` would otherwise silently drop part of the model. |
@@ -36,6 +36,9 @@
 | 30 | Each database's URL comes only from `<DATABASE>_URL`, e.g. `ORDERS_DB_URL` for `orders-db`, read by `db/session.py`. A missing variable raises an error naming the variable, never the URL, with no default database. | One variable per database supports applications with several databases, and credentials never appear in generated code. |
 | 31 | A repository's constructor takes one `sqlalchemy.Engine` per database owning the entities it depends on, named `<database>_engine`. The client `main.py` creates each engine once, at import, and passes it in; tables are not created at startup. | Engines are dependencies like any other, so they are injected. Creating them at import stops the service before it serves requests when configuration is missing; schema creation belongs to deployment. |
 | 32 | Every relationship names its foreign-key column (`foreign_keys=`), and self-references set `remote_side`. Column, foreign-key and relationship names on one entity must be distinct and must not shadow `orm.DeclarativeBase` attributes. | Several associations to the same entity, or to itself, would otherwise be ambiguous to SQLAlchemy. |
+| 33 | Elements are identified by canonical qualified names: containers by name, classes and entities as `<container>.<class>`, methods as `<container>.<class>.<method>`, with `.` and `\\` escaped by a backslash inside segments. Every reference (`depends_on`, `calls`, types, targets) is parsed and re-joined, so equal names always compare equal. A class key must name the container in its `container` field, and an association key must equal its `role`. | The format keys elements by name; checking the redundant fields catches a transformation or hand edit that lets them drift apart. |
+| 34 | Container names become package names in snake_case: `OrderApplication` → `order_application`, `order-service` → `order_service`. The same rule names engine variables and URL variables, e.g. `ORDER_DATABASE_URL`. Supersedes the lower-casing in decision 8. | The model uses PascalCase container names; lower-casing alone would give `orderapplication`. |
+| 35 | Long `def` lines and calls in generated code are wrapped by the templates: one line if it fits within 110 characters, otherwise one entry per line with a trailing comma. | ruff format keeps both forms as written, so generated code stays format-clean however long the model's names are. |
 
 ## Open
 

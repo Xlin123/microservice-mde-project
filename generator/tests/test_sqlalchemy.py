@@ -5,7 +5,19 @@ import inspect
 
 import pytest
 import sqlalchemy
-from conftest import GENERATED, PACKAGE, dump
+from conftest import (
+    CUSTOMER,
+    DB,
+    GENERATED,
+    ORDER,
+    PACKAGE,
+    REPOSITORY,
+    SERVICE,
+    dump,
+    rename_class,
+    rename_container,
+    rename_key,
+)
 from fastapi.testclient import TestClient
 from sqlalchemy import orm
 from sqlalchemy.dialects import postgresql
@@ -42,7 +54,7 @@ def _column_type(column: sqlalchemy.Column) -> str:
     ],
 )
 def test_scalar_types_map_to_python_and_postgres(generate, shop, attribute, uml, python, postgres):
-    shop['classes']['customer']['attributes'][attribute] = {'type': uml}
+    shop['classes'][CUSTOMER]['attributes'][attribute] = {'type': uml}
     models = _models(generate, shop)
 
     column = models.Customer.__table__.c[attribute]
@@ -85,7 +97,7 @@ def test_required_reference_generates_a_not_null_restrict_foreign_key(generate, 
 
 
 def test_optional_reference_generates_a_nullable_foreign_key(generate, shop):
-    shop['classes']['order']['associations']['order_customer']['multiplicity'] = '0..1'
+    shop['classes'][ORDER]['associations']['customer']['multiplicity'] = '0..1'
     models = _models(generate, shop)
 
     column = models.Order.__table__.c.customer_id
@@ -95,7 +107,7 @@ def test_optional_reference_generates_a_nullable_foreign_key(generate, shop):
 
 
 def test_string_primary_key_gives_a_text_foreign_key(generate, shop):
-    shop['classes']['customer']['attributes']['id']['type'] = 'String'
+    shop['classes'][CUSTOMER]['attributes']['id']['type'] = 'String'
     models = _models(generate, shop)
 
     column = models.Order.__table__.c.customer_id
@@ -110,16 +122,16 @@ def test_table_names_keep_their_modelled_case(generate, shop):
 
 
 def test_self_reference_and_two_references_to_one_entity(generate, shop):
-    order = shop['classes']['order']
-    order['associations']['order_parent'] = {
+    order = shop['classes'][ORDER]
+    order['associations']['parent'] = {
         'role': 'parent',
-        'target': 'order',
+        'target': ORDER,
         'multiplicity': '0..1',
         'inverse': {'role': 'children', 'multiplicity': '0..*'},
     }
-    order['associations']['order_referrer'] = {
+    order['associations']['referrer'] = {
         'role': 'referrer',
-        'target': 'customer',
+        'target': CUSTOMER,
         'multiplicity': '0..1',
         'inverse': {'role': 'referred_orders', 'multiplicity': '0..*'},
     }
@@ -173,27 +185,27 @@ def test_missing_url_error_does_not_reveal_other_environment(generate, shop, mon
 
 @pytest.mark.parametrize('name', ['metadata', 'registry'])
 def test_rejects_columns_that_shadow_declarative_base(shop, name):
-    shop['classes']['customer']['attributes'][name] = {'type': 'String'}
+    shop['classes'][CUSTOMER]['attributes'][name] = {'type': 'String'}
     with pytest.raises(IRError, match='orm.DeclarativeBase'):
         plan(load_system(dump(shop)))
 
 
 def test_rejects_entity_names_reserved_in_the_models_module(shop):
-    shop['classes']['customer']['name'] = 'OrdersDbBase'
+    rename_class(shop, CUSTOMER, 'orders-db.OrdersDbBase')
     with pytest.raises(IRError, match='reserved in the generated db/models.py'):
         plan(load_system(dump(shop)))
 
 
 def test_rejects_identifiers_postgres_would_truncate(shop):
-    shop['classes']['customer']['attributes']['a' * 64] = {'type': 'String'}
+    shop['classes'][CUSTOMER]['attributes']['a' * 64] = {'type': 'String'}
     with pytest.raises(IRError, match='63-byte'):
         plan(load_system(dump(shop)))
 
 
 def test_rejects_role_colliding_with_a_foreign_key_column(shop):
-    shop['classes']['order']['associations']['order_referrer'] = {
+    shop['classes'][ORDER]['associations']['customer_id'] = {
         'role': 'customer_id',
-        'target': 'customer',
+        'target': CUSTOMER,
         'inverse': {'role': 'referred_orders', 'multiplicity': '0..*'},
     }
     with pytest.raises(IRError, match="'customer_id'"):
@@ -201,7 +213,7 @@ def test_rejects_role_colliding_with_a_foreign_key_column(shop):
 
 
 def test_rejects_database_names_that_cannot_name_code(shop):
-    shop['containers']['orders_db']['name'] = 'orders.db'
+    rename_container(shop, DB, 'orders.db')
     with pytest.raises(IRError, match='cannot name generated code'):
         plan(load_system(dump(shop)))
 
@@ -278,7 +290,8 @@ def test_repositories_receive_the_engines_of_their_databases(generate, shop, mon
 
 
 def test_rejects_repository_methods_named_like_an_engine(shop):
-    shop['classes']['order_repository']['methods']['order_repository_find']['name'] = 'ordersDbEngine'
+    rename_key(shop['classes'][REPOSITORY]['methods'], 'find', 'ordersDbEngine')
+    shop['classes'][SERVICE]['methods']['getOrder']['calls'] = [f'{REPOSITORY}.ordersDbEngine']
     with pytest.raises(IRError, match='attribute holding a dependency'):
         plan(load_system(dump(shop)))
 
