@@ -91,6 +91,88 @@ def test_route_without_return_answers_204(client):
     assert list(operation['responses'])[0] == '204'
 
 
+def _client_with_optional_result(generate, shop, result_for) -> TestClient:
+    """A service whose `findOrder` route returns an Order at 0..1, answered by `result_for`."""
+    _add_route(
+        shop,
+        'findOrder',
+        {
+            'calls': [f'{SERVICE}.getOrder'],
+            'http': {'method': 'GET', 'path': '/find/{order_id}'},
+            'parameters': {'order_id': {'type': 'Integer'}},
+            'returns': {'type': ORDER, 'multiplicity': '0..1'},
+        },
+    )
+    generate(shop)
+    schemas = _import(f'{GENERATED}.schemas')
+
+    class Router(_import(f'{PACKAGE}.routers').OrdersRouterImpl):
+        def find_order(self, *, order_id: int):
+            return result_for(schemas, order_id)
+
+    return TestClient(_import(f'{GENERATED}.app').create_app(orders_router=Router(order_service=None)))
+
+
+def test_optional_result_answers_404_when_none(generate, shop):
+    client = _client_with_optional_result(generate, shop, lambda schemas, order_id: None)
+
+    response = client.get('/orders/find/5')
+
+    assert response.status_code == 404
+    assert response.json() == {'detail': 'Not Found'}
+
+
+def test_optional_result_answers_200_with_the_body_when_present(generate, shop):
+    client = _client_with_optional_result(
+        generate,
+        shop,
+        lambda schemas, order_id: schemas.OrderSchema(id=order_id, status='new', customer_id=7),
+    )
+
+    response = client.get('/orders/find/5')
+
+    assert response.status_code == 200
+    assert response.json() == {'id': 5, 'status': 'new', 'customer_id': 7}
+
+
+def test_optional_result_is_documented_as_non_null_200_or_404(generate, shop):
+    client = _client_with_optional_result(generate, shop, lambda schemas, order_id: None)
+
+    responses = _openapi(client)['/orders/find/{order_id}']['get']['responses']
+
+    assert responses['200']['content']['application/json']['schema'] == {
+        '$ref': '#/components/schemas/OrderSchema'
+    }
+    assert '404' in responses
+
+
+def test_optional_result_forwards_a_parameter_named_like_the_helpers_own(generate, shop):
+    _add_route(
+        shop,
+        'findOrder',
+        {
+            'calls': [f'{SERVICE}.getOrder'],
+            'http': {'method': 'GET', 'path': '/find/{operation}'},
+            'parameters': {'operation': {'type': 'Integer'}},
+            'returns': {'type': ORDER, 'multiplicity': '0..1'},
+        },
+    )
+    generate(shop)
+    schemas = _import(f'{GENERATED}.schemas')
+
+    class Router(_import(f'{PACKAGE}.routers').OrdersRouterImpl):
+        def find_order(self, *, operation: int):
+            return schemas.OrderSchema(id=operation, status='new', customer_id=7)
+
+    client = TestClient(_import(f'{GENERATED}.app').create_app(orders_router=Router(order_service=None)))
+
+    assert client.get('/orders/find/5').json() == {'id': 5, 'status': 'new', 'customer_id': 7}
+
+
+def test_required_result_has_no_404_response(client):
+    assert '404' not in _openapi(client)['/orders/{order_id}']['get']['responses']
+
+
 def test_non_path_primitive_inputs_are_required_query_parameters(client):
     (parameter,) = _openapi(client)['/orders/']['post']['parameters']
 
@@ -288,6 +370,44 @@ def test_regeneration_keeps_client_code_and_reports_new_abstract_methods(generat
 
 
 def test_generated_and_client_code_pass_ruff(generate, shop):
+    output = generate(shop)
+
+    for command in (['check'], ['format', '--check']):
+        result = subprocess.run(
+            [
+                sys.executable,
+                '-m',
+                'ruff',
+                *command,
+                '--no-cache',
+                '--config',
+                str(GENERATOR_CONFIG),
+                str(output),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    ('name', 'parameter'),
+    [
+        ('findOrder', 'order_id'),
+        ('findTheOrderPlacedMostRecentlyByThisCustomer', 'customer_identifier_value'),
+    ],
+)
+def test_optional_result_routes_pass_ruff(generate, shop, name, parameter):
+    _add_route(
+        shop,
+        name,
+        {
+            'calls': [f'{SERVICE}.getOrder'],
+            'http': {'method': 'GET', 'path': f'/find/{{{parameter}}}'},
+            'parameters': {parameter: {'type': 'Integer'}},
+            'returns': {'type': ORDER, 'multiplicity': '0..1'},
+        },
+    )
     output = generate(shop)
 
     for command in (['check'], ['format', '--check']):

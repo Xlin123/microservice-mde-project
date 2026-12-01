@@ -105,12 +105,31 @@ class MethodView:
 
 @dataclass(frozen=True)
 class RouteView:
-    """A router method with its HTTP binding."""
+    """A router method with its HTTP binding.
+
+    `returns` is the type the registered route declares, which drops `None` from a
+    0..1 result: a None result answers 404 instead of a null body.
+    """
 
     method: MethodView
     http_method: str
     path: str
     status_code: int | None
+    returns: str
+    should_answer_404_on_none: bool
+
+    def decorator_arguments(self) -> tuple[str, ...]:
+        """Arguments of the `@router.<method>(...)` decorator registering this route."""
+        arguments = [repr(self.path)]
+        if self.status_code is not None:
+            arguments.append(f'status_code={self.status_code}')
+        if self.should_answer_404_on_none:
+            arguments.append("responses={404: {'description': 'Not Found'}}")
+        return tuple(arguments)
+
+    def found_or_404_arguments(self) -> tuple[str, ...]:
+        """Arguments of `errors.found_or_404(...)`: the implementation's method, then its arguments."""
+        return (f'implementation.{self.method.name}', *self.method.forwarded_arguments())
 
 
 @dataclass(frozen=True)
@@ -237,6 +256,11 @@ class ServiceView:
     def router_classes(self) -> tuple[ClassView, ...]:
         return tuple(router.cls for router in self.routers)
 
+    @property
+    def has_optional_route_results(self) -> bool:
+        """Whether a route answers 404 on None, so routers.py needs the runtime's errors."""
+        return any(route.should_answer_404_on_none for router in self.routers for route in router.routes)
+
 
 def registration_key(method: Method) -> tuple[int, ...]:
     """Sort key placing fixed segments before placeholders at the first difference.
@@ -340,15 +364,26 @@ def _method_view(
 def _router_view(router: Router, cls: ClassView, schema_names: dict[str, str]) -> RouterView:
     views = {method.id: view for method, view in zip(router.methods, cls.methods, strict=True)}
     routes = tuple(
-        RouteView(
-            method=views[method.id],
-            http_method=method.http.method.value.lower(),
-            path=method.http.path,
-            status_code=204 if method.returns is None else None,
-        )
+        _route_view(method, views[method.id], schema_names)
         for method in sorted(router.methods, key=registration_key)
     )
     return RouterView(cls, router.prefix, routes, f'build_{cls.attribute}')
+
+
+def _route_view(method: Method, view: MethodView, schema_names: dict[str, str]) -> RouteView:
+    returns = method.returns
+    is_optional_result = returns is not None and returns.multiplicity is Multiplicity.OPTIONAL
+    route_returns = view.returns
+    if is_optional_result:
+        route_returns = _python_type(returns.type, Multiplicity.ONE, schema_names)
+    return RouteView(
+        method=view,
+        http_method=method.http.method.value.lower(),
+        path=method.http.path,
+        status_code=204 if returns is None else None,
+        returns=route_returns,
+        should_answer_404_on_none=is_optional_result,
+    )
 
 
 def _construction_order(services: tuple[Service, ...]) -> tuple[Service, ...]:

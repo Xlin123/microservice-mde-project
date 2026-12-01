@@ -6,6 +6,8 @@ Example:
     raise NotImplementedOperation('OrderService.createOrder')
 """
 
+from collections.abc import Callable
+
 import fastapi
 from fastapi import responses
 
@@ -26,6 +28,21 @@ async def _not_implemented(
     request: fastapi.Request, error: NotImplementedOperation
 ) -> responses.JSONResponse:
     return responses.JSONResponse(status_code=501, content={'detail': str(error)})
+
+
+def found_or_404[**P, T](operation: Callable[P, T | None], /, *args: P.args, **kwargs: P.kwargs) -> T:
+    """The result of `operation`, or a 404 if it is None: how a 0..1 route result answers.
+
+    `operation` is positional-only, so no keyword argument of the model can collide
+    with it.
+
+    Example:
+        return errors.found_or_404(implementation.find_order, order_id=order_id)
+    """
+    result = operation(*args, **kwargs)
+    if result is None:
+        raise fastapi.HTTPException(status_code=404)
+    return result
 
 
 def install_error_handlers(app: fastapi.FastAPI) -> None:

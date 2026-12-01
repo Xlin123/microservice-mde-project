@@ -278,9 +278,8 @@ Feature: Generate FastAPI and SQLAlchemy microservices from the YAML IR
       Then "OrderSchema" has the field "customer_id: int"
       And "OrderSchema" has no field "customer"
 
-    @needs-decision
     Scenario Outline: Return multiplicity selects the HTTP response
-      # Section 6. Proposed defaults below.
+      # Decided: decisions.md 16 and 36.
       Given a route returning <returns>
       When its handler completes normally
       Then the response status is <status>
