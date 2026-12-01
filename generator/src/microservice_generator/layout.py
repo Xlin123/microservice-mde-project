@@ -48,6 +48,9 @@ CLIENT_TEMPLATES = (
 )
 """(template, path inside `<service>/`) for every client file scaffolded once."""
 
+PROJECT_TEMPLATES = (('project/pyproject.toml.j2', 'pyproject.toml'),)
+"""(template, path inside the project directory) for every project file scaffolded once."""
+
 
 @dataclass(frozen=True)
 class ServiceOutput:
@@ -115,11 +118,16 @@ def _service_output(system: System, application: ApplicationContainer) -> Servic
     generated = {PurePosixPath(path): _render(template, service) for template, path in GENERATED_TEMPLATES}
     for path, source in runtime_files().items():
         generated[PurePosixPath('runtime') / path] = source
+    project = _project(application)
     client = {
         PurePosixPath(service.package) / path: _render(template, service)
         for template, path in CLIENT_TEMPLATES
     }
-    return ServiceOutput(_project(application), service.package, generated, client)
+    for template, path in PROJECT_TEMPLATES:
+        client[PurePosixPath(path)] = render(
+            template, project=project, generated_package=service.generated_package
+        )
+    return ServiceOutput(project, service.package, generated, client)
 
 
 def _project(application: ApplicationContainer) -> str:

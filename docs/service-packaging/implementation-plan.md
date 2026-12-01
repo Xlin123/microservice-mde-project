@@ -110,7 +110,7 @@ records the decisions it builds.
 - **ty is new at 1.0.** A false positive in 1.0.x would block builds; the range admits
   1.0.x bug fixes. Fallback: mypy with the pydantic plugin.
 - **Unverified:** that BuildKit honours `Dockerfile.dockerignore` beside a Dockerfile in a
-  subdirectory (P9), and that `uv run uvicorn <package>.main:app` from the project
-  directory finds the packages without `--app-dir`. Milestones 4 and 5 prove both.
+  subdirectory (P9). Milestone 4 proves it. Verified in milestone 2: `uv run uvicorn
+  <package>.main:app` from the project directory finds the packages without `--app-dir`.
 - **Out of scope:** Compose files (#17), the orchestrator (#18), and bumping versions or
   digests automatically.

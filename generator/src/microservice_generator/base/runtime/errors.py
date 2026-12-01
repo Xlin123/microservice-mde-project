@@ -24,9 +24,11 @@ class NotImplementedOperation(NotImplementedError):
         self.operation = operation
 
 
-async def _not_implemented(
-    request: fastapi.Request, error: NotImplementedOperation
-) -> responses.JSONResponse:
+async def _not_implemented(request: fastapi.Request, error: Exception) -> responses.JSONResponse:
+    # Starlette types every handler as taking any Exception, although it calls this one
+    # only for the class it is registered under.
+    if not isinstance(error, NotImplementedOperation):
+        raise error
     return responses.JSONResponse(status_code=501, content={'detail': str(error)})
 
 

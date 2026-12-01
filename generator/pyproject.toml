@@ -27,6 +27,8 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
     "sqlalchemy>=2.1.9",
+    "ty>=1.0.0,<1.1",
+    "uvicorn>=0.54.0,<0.55",
 ]
 
 [tool.ruff]

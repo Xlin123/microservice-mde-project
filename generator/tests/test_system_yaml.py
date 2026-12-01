@@ -137,3 +137,27 @@ def test_models_create_the_modelled_tables_in_postgres(postgres_url, generated, 
             finally:
                 base.metadata.drop_all(engine)
                 engine.dispose()
+
+
+@pytest.mark.parametrize(
+    'command',
+    [('ruff', 'check', '--no-cache', '.'), ('ruff', 'format', '--check', '--no-cache', '.')],
+)
+def test_each_project_passes_ruff_with_its_own_configuration(generated, command):
+    for project in sorted(path for path in generated.iterdir() if path.is_dir()):
+        result = subprocess.run(
+            [sys.executable, '-m', *command], cwd=project, capture_output=True, text=True, timeout=300
+        )
+        assert result.returncode == 0, (project.name, result.stdout + result.stderr)
+
+
+def test_each_project_passes_ty(generated):
+    for project in sorted(path for path in generated.iterdir() if path.is_dir()):
+        result = subprocess.run(
+            [sys.executable, '-m', 'ty', 'check', '--python', sys.prefix, '.'],
+            cwd=project,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert result.returncode == 0, (project.name, result.stdout + result.stderr)
