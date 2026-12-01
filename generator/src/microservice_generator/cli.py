@@ -3,9 +3,10 @@
 Example:
     uv run microservice-generator ../documentation/examples/shop.yaml out
 
-Each application gets two packages in the output directory: `<service>_generated/`,
-replaced on every run, and `<service>/`, where only missing files are created. Client
-files that already exist are never changed.
+Each application gets a project directory in the output directory, named like
+`order-application/`, holding two packages: `order_application_generated/`, replaced on
+every run, and `order_application/`, where only missing files are created. Client files
+that already exist are never changed.
 
 Exits 0 on success and 1 if the IR is invalid or the output directory is unusable.
 Nothing is written if the IR is invalid.
@@ -56,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     except OutputDirectoryError as error:
         parser.exit(1, f'{parser.prog}: error: {error}\n')
     for service in services:
-        print(f'generated {args.output / service.generated_package}/')
+        print(f'generated {args.output / service.project / service.generated_package}/')
     for relative in created:
         print(f'created   {args.output / relative}')
     return 0
