@@ -41,11 +41,4 @@
 | 35 | Long `def` lines and calls in generated code are wrapped by the templates: one line if it fits within 110 characters, otherwise one entry per line with a trailing comma. | ruff format keeps both forms as written, so generated code stays format-clean however long the model's names are. |
 | 36 | A route whose return is `0..1` answers 404 when its implementation returns None, for every HTTP method; otherwise 200 with the body. The registered route declares the type without `None` and documents the 404. The abstract method still returns `X \| None`. The check is `errors.found_or_404` in `base/runtime/`. With decision 16, every return multiplicity now has a response: `1` and `0..*` answer 200, none answers 204. | It matches REST lookups such as `GET /orders/{id}`. A model that wants an empty 200 uses `0..*`. Keeping the check in the runtime adds no generated local that a model name could shadow. |
 | 37 | The application supplies primary-key values, for `Integer` and `String` keys alike. This settles the primary-key item in mappings.md Section 6 and makes decision 28 the policy. | One schema per entity (decision 15) stays valid, because `id` is an input as well as an output. Database-generated keys would need separate create and read schemas. |
-
-## Open
-
-1. **Parameter defaults (CON-53).** The IR schema has no field for input defaults, so the
-   transformation drops a modelled default. Direction agreed: add an optional `default` to
-   IR parameters (a primitive literal, or `null` for a `0..1` input), emit it from the
-   transformation and render it in signatures. This is planned as a separate change and is
-   not built yet.
+| 38 | Method parameters have no defaults. The EVL rejects every parameter default (CON-53), so the IR has no field for one and the generator renders none. Optional (`0..1`) inputs stay supported and default to `None` (decision 14). | The transformation would otherwise drop a modelled default silently. Rejecting it at validation is simpler than carrying literals through the IR and generator. |
