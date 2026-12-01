@@ -49,6 +49,32 @@
 
 \section{Limitations and Future Work}\label{sec:limitations}
 
+The current implementation produces deployable containerized microservices. 
+However, its design scope limits the range of supported architectures. 
+These restrictions were introduced to prioritize a working MDE pipeline.
+
+\subsection{Router and Service Design Constraints}
+One substantial limitation is caused by router isolation and forced persistence. 
+A router is permitted a single repository, which prevents complex workflows involving single routers and multiple data repositories.
+Requiring every route to reach exactly one repository prevents persistence-free endpoints for use-cases such as email sending or callbacks. 
+Additionally service classes cannot be reused across different router classes. 
+
+\subsection{Database Design Constraints}
+The database mapping between SQL tables and the 'Entity' stereotype is limited by design.
+Datatypes are restricted to a subset of standard UML primitive types, preventing a designer from implementing table attributes with 
+types such as DATETIME or UUID. In addition composite keys, one-to-one and many-to-many associations are unsupported.
+Future work could support additional relationship types, composite keys and extended data types.
+
+\subsection{Technology Stack Dependency}
+The implementation targets FastAPI as its sole application framework. 
+Future work could support additional frameworks to accommodate different application requirements.
+
+\subsection{Inter-Service Communication}
+The current mappings do not support communication between application services.
+Multiple microservices can be represented, but interactions through HTTP calls or asynchronous messaging cannot be explicitly modeled.
+Future work could extend the profile to describe these interactions and generate the corresponding communication code.
+
+
 \section{Conclusion}\label{sec:conclusion}
 
 \section*{References}

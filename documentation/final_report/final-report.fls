@@ -1,9 +1,9 @@
-PWD /home/hunter/Desktop/repos/microservice-mde-project/documentation
+PWD /home/hunter/Desktop/repos/microservice-mde-project/documentation/final_report
 INPUT /etc/texmf/web2c/texmf.cnf
 INPUT /usr/share/texmf/web2c/texmf.cnf
 INPUT /usr/share/texlive/texmf-dist/web2c/texmf.cnf
 INPUT /var/lib/texmf/web2c/pdftex/pdflatex.fmt
-INPUT /home/hunter/Desktop/repos/microservice-mde-project/documentation/final-report.tex
+INPUT /home/hunter/Desktop/repos/microservice-mde-project/documentation/final_report/final-report.tex
 OUTPUT final-report.log
 INPUT /usr/share/texlive/texmf-dist/tex/latex/acmart/acmart.cls
 INPUT /usr/share/texlive/texmf-dist/tex/latex/acmart/acmart.cls
@@ -258,5 +258,6 @@ INPUT ./final-report.out
 INPUT ./final-report.out
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb
+INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmss12.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmssbx10.pfb
