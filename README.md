@@ -56,8 +56,25 @@ uv run python -c \
 Check generated and hand-written code together, with the project's own pinned tools:
 
 ```bash
-uv run ruff check . && uv run ruff format --check . && uv run ty check .
+uv run ruff check . && uv run ruff format --check . && uv run ty check . && uv run pytest
 ```
+
+`tests/test_startup.py` builds the app, so it fails naming any method the model gained
+that your code does not implement yet.
+
+Build and run the image from the project directory. The build runs the same checks
+first and produces no image if any fails; the container runs as a non-root user and
+serves on the modelled container port:
+
+```bash
+docker build -f order_application_generated/Dockerfile -t order-application .
+docker run --rm -p 127.0.0.1:1000:8080 \
+    -e ORDER_DATABASE_URL='postgresql+psycopg://<user>:<password>@<host>:5432/orders_db' \
+    order-application
+```
+
+If you remove a dependency the generated code needs from `pyproject.toml`, the next run
+of the generator fails naming it and writes nothing.
 
 Implement a route by editing its method in
 `out/order-application/order_application/routers.py`. Rerunning

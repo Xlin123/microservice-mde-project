@@ -21,9 +21,9 @@ flowchart LR
 | Package | Location | Written | Contains |
 |---|---|---|---|
 | base | `generator/src/microservice_generator/base/` | by us, in the generator | `templates/`: Jinja2 templates, one per generated file. `runtime/`: plain Python copied verbatim into every generated package. |
-| generated | `out/<project>/<service>_generated/` | every run, replaced whole | Abstract routers, services and repositories; Pydantic schemas; SQLAlchemy models; engine factories; `create_app()`. No business logic. |
+| generated | `out/<project>/<service>_generated/` | every run, replaced whole | Abstract routers, services and repositories; Pydantic schemas; SQLAlchemy models; engine factories; `create_app()`; the Dockerfile and its build-context allowlist. No business logic. |
 | client | `out/<project>/<service>/` | first run only, per file | Concrete subclasses of the generated abstracts and `main.py`. Owned by the user. |
-| project | `out/<project>/pyproject.toml` | first run only | Runtime and dev dependency ranges, and the ruff configuration generated and client code are checked with. Owned by the user. |
+| project | `out/<project>/pyproject.toml`, `out/<project>/tests/test_startup.py` | first run only | Runtime and dev dependency ranges, the ruff and pytest configuration, and a startup test. Owned by the user. |
 
 `<service>` is the application's package name, e.g. `order_service`, and `<project>`
 the same name in kebab-case, e.g. `order-service`. Each application is one project
@@ -44,8 +44,11 @@ generator/src/microservice_generator/
         repositories.py.j2
         db/models.py.j2
         db/session.py.j2
+        Dockerfile.j2
+        Dockerfile.dockerignore.j2
       project/                rendered into <project>/ only if the file is missing
         pyproject.toml.j2
+        test_startup.py.j2        rendered into <project>/tests/
       client/                 rendered into <service>/ only if the file is missing
         __init__.py.j2
         main.py.j2
@@ -60,6 +63,7 @@ generator/src/microservice_generator/
   views.py                    IR -> plain view objects the templates read
   render.py                   Jinja2 environment and rendering
   layout.py                   template path -> output path
+  manifest.py                 names a pyproject.toml lacks, compared with the template's
   writer.py                   writes generated/ atomically, client/ if missing
   cli.py
 ```
@@ -154,9 +158,36 @@ Python's standard `TypeError` naming the missing method. Nothing is silently out
   with `rename`, replacing the previous generated package whole. Stale files from a
   previous model cannot survive.
 - Each client file is created with `open(path, 'x')`: it is written if missing and left
-  untouched if present. The generator never reads, edits or deletes client files.
+  untouched if present. The generator never edits or deletes client files. It reads one:
+  an existing `pyproject.toml`, opened without following symbolic links and capped at
+  1 MiB, and refuses to write anything if the file no longer lists a dependency the
+  generated code needs.
 - The output directory may already exist and contain anything; the generator only
   touches `<project>/<service>_generated/` and missing files under
   `<project>/<service>/`. A symbolically linked project directory is refused, and so is
   output from the earlier flat layout, which kept both packages directly in the output
   directory.
+
+## Image
+
+`<service>_generated/Dockerfile` builds the project from its own directory, after
+`uv lock`:
+
+```bash
+docker build -f order_service_generated/Dockerfile -t order-service .
+```
+
+```mermaid
+flowchart LR
+    Uv["uv<br/>(pinned image)"] --> Check
+    Uv --> Build
+    Check["check<br/>uv sync --locked<br/>ruff, ty, pytest"] -->|/checked marker| Runtime
+    Build["build<br/>uv sync --locked --no-dev"] -->|/opt/venv| Runtime["runtime<br/>non-root, uvicorn on containerPort"]
+```
+
+The runtime stage copies a marker from the check stage. BuildKit skips stages nothing
+depends on, so without the marker an image could be built without the checks. Every
+base image is pinned by digest. `Dockerfile.dockerignore`, beside the Dockerfile, is an
+allowlist: only `pyproject.toml`, `uv.lock`, both packages and `tests/` enter the build
+context.
+

@@ -219,11 +219,15 @@ class DatabaseView:
 
 @dataclass(frozen=True)
 class ServiceView:
-    """One application container as the templates see it."""
+    """One application container as the templates see it.
+
+    `container_port` is the port the service listens on inside its container (MAP-01).
+    """
 
     name: str
     package: str
     generated_package: str
+    container_port: int
     schemas: tuple[SchemaView, ...]
     databases: tuple[DatabaseView, ...]
     repositories: tuple[ClassView, ...]
@@ -304,6 +308,7 @@ def service_view(
         name=application.name,
         package=application.package_name,
         generated_package=f'{application.package_name}{GENERATED_SUFFIX}',
+        container_port=application.ports.container,
         schemas=tuple(_schema_view(system, entity) for entity in entities),
         databases=tuple(_database_view(system, database) for database in system.databases_of(application)),
         repositories=tuple(class_view(repository) for repository in system.repositories_of(application)),

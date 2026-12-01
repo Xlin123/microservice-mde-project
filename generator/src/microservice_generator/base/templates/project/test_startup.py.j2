@@ -1,0 +1,30 @@
+"""Startup test for {{ service.name }}.
+
+Created once by microservice-generator and never overwritten: this file is yours.
+Importing `main` builds every implementation and the app, so a hand-written class
+missing a method the model gained fails here with a `TypeError` naming it.
+"""
+
+import importlib
+
+import fastapi
+{% if service.databases %}
+import pytest
+
+# A syntactically valid URL; nothing here connects, so the host need not exist.
+PLACEHOLDER_URL = 'postgresql+psycopg://startup-test@db.invalid/startup'
+
+
+def test_app_builds_with_every_modelled_route(monkeypatch: pytest.MonkeyPatch) -> None:
+{% for database in service.databases %}
+    monkeypatch.setenv({{ database.url_variable | pyrepr }}, PLACEHOLDER_URL)
+{% endfor %}
+{% else %}
+
+
+def test_app_builds_with_every_modelled_route() -> None:
+{% endif %}
+    main = importlib.import_module({{ (service.package ~ '.main') | pyrepr }})
+
+    assert isinstance(main.app, fastapi.FastAPI)
+    assert main.app.openapi()['paths'] is not None

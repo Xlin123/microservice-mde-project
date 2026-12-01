@@ -14,10 +14,18 @@ from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 
 from microservice_generator.layout import MARKER_FILE, ServiceOutput
+from microservice_generator.manifest import ManifestError, missing_dependencies
+
+MANIFEST = PurePosixPath('pyproject.toml')
+MAX_MANIFEST_BYTES = 1024 * 1024
 
 
 class OutputDirectoryError(Exception):
     """The output directory, or something in it, cannot be written safely."""
+
+
+class ProjectManifestError(OutputDirectoryError):
+    """A project's existing pyproject.toml lacks dependencies the generated code needs."""
 
 
 def write_output(output_dir: Path, services: Iterable[ServiceOutput]) -> list[PurePosixPath]:
@@ -35,6 +43,7 @@ def write_output(output_dir: Path, services: Iterable[ServiceOutput]) -> list[Pu
         _check_project(project_dir)
         _check_flat_layout(output_dir, service)
         _check_replaceable(project_dir / service.generated_package)
+        _check_manifest(project_dir, service)
     output_dir.mkdir(parents=True, exist_ok=True)
     created = []
     for service in services:
@@ -75,6 +84,40 @@ def _check_flat_layout(output_dir: Path, service: ServiceOutput) -> None:
                 f'{leftover} is from the flat output layout; generate into a new directory '
                 f'and move your client code to {output_dir / service.project / service.package}'
             )
+
+
+def _check_manifest(project_dir: Path, service: ServiceOutput) -> None:
+    """An existing pyproject.toml must still list every dependency generated code needs.
+
+    The file is the user's, so it is only read: never followed through a symbolic
+    link, and never more than `MAX_MANIFEST_BYTES`.
+    """
+    required = service.client_files.get(MANIFEST)
+    path = project_dir / MANIFEST
+    if required is None or not (path.exists() or path.is_symlink()):
+        return
+    try:
+        existing = _read_user_file(path)
+        missing = missing_dependencies(required=required, existing=existing)
+    except (OSError, ManifestError) as error:
+        raise ProjectManifestError(f'cannot check {path}: {error}') from error
+    if missing:
+        raise ProjectManifestError(
+            f'{path} no longer lists dependencies the generated code needs: '
+            f'{", ".join(str(dependency) for dependency in missing)}'
+        )
+
+
+def _read_user_file(path: Path) -> str:
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, 'rb') as handle:
+        data = handle.read(MAX_MANIFEST_BYTES + 1)
+    if len(data) > MAX_MANIFEST_BYTES:
+        raise ManifestError(f'larger than {MAX_MANIFEST_BYTES} bytes')
+    try:
+        return data.decode('utf-8')
+    except UnicodeDecodeError as error:
+        raise ManifestError(f'not valid UTF-8 at byte {error.start}') from error
 
 
 def _check_replaceable(target: Path) -> None:

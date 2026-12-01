@@ -76,6 +76,9 @@ runtime dependencies; ruff, ty and pytest are the dev group. `requires-python = 
 
 ## Milestones
 
+All five are built: #33 (1), #34 (2), and the PR holding 3 to 5. Decisions 39 to 47 in
+`docs/python-generator/decisions.md` record them.
+
 Each ends with `uv run pytest`, `ruff check`, `ruff format --check` and a check-in, and
 records the decisions it builds.
 
@@ -109,8 +112,9 @@ records the decisions it builds.
   directory, with client code moved by hand. Milestone 1's guard makes this loud.
 - **ty is new at 1.0.** A false positive in 1.0.x would block builds; the range admits
   1.0.x bug fixes. Fallback: mypy with the pydantic plugin.
-- **Unverified:** that BuildKit honours `Dockerfile.dockerignore` beside a Dockerfile in a
-  subdirectory (P9). Milestone 4 proves it. Verified in milestone 2: `uv run uvicorn
-  <package>.main:app` from the project directory finds the packages without `--app-dir`.
+- **Verified:** `uv run uvicorn <package>.main:app` from the project directory finds the
+  packages without `--app-dir` (milestone 2), and BuildKit honours
+  `Dockerfile.dockerignore` beside a Dockerfile in a subdirectory (milestone 4: `.env`,
+  `.venv/` and stray files stayed out of the check stage).
 - **Out of scope:** Compose files (#17), the orchestrator (#18), and bumping versions or
   digests automatically.
