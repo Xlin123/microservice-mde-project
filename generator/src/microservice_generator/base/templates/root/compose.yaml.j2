@@ -7,7 +7,7 @@
 services:
 {% for database in compose.databases %}
   {{ database.name | yamlstr }}:
-    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17-alpine
     environment:
       POSTGRES_DB: {{ database.database | yamlstr }}
       POSTGRES_USER: {{ database_user | yamlstr }}

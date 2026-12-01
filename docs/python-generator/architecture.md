@@ -20,7 +20,6 @@ out/compose.yaml                  every run: database and application services
 out/secrets/<database>-password   yours; Docker secrets
 out/<project>/                    kebab-case, e.g. order-service
   pyproject.toml                  once
-  tests/test_startup.py           once
   <pkg>/                          once per file: implementations, main.py
   <pkg>_generated/                every run: abstracts, schemas, models, create_app(),
                                   runtime/, Dockerfile, Dockerfile.dockerignore
@@ -55,7 +54,7 @@ Every model string placed in a literal goes through `pyrepr`.
 - `db/session.py` builds engines from `runtime/database.py`, which reads
   `<DATABASE>_URL` and, if set, `<DATABASE>_PASSWORD_FILE`.
 - A client class missing an abstract method fails at startup with a `TypeError`
-  naming it; `tests/test_startup.py` catches this first.
+  naming it.
 
 ## Writing
 
@@ -68,8 +67,5 @@ Every model string placed in a literal goes through `pyrepr`.
 
 ```mermaid
 flowchart LR
-    Check["check: uv sync --locked, ruff, ty, pytest"] -->|/checked| Runtime
     Build["build: uv sync --locked --no-dev"] -->|/opt/venv| Runtime["runtime: uid 10001, uvicorn"]
 ```
-
-`runtime` copies `/checked`, so BuildKit cannot skip `check`.

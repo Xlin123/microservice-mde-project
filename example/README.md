@@ -55,11 +55,11 @@ In `order-application/order_application/routers.py`:
         return self.customer_repository.find_customer(customer_id=customer_id)
 ```
 
-Check before building; the image's check stage runs the same:
+Check before building:
 
 ```bash
 cd order-application
-uv run ruff check . && uv run ruff format --check . && uv run ty check . && uv run pytest
+uv run ruff check . && uv run ruff format --check . && uv run ty check .
 cd ..
 ```
 

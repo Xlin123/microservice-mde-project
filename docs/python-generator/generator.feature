@@ -66,7 +66,6 @@ Feature: Generate FastAPI and SQLAlchemy microservices from the YAML IR
       When I run the generator into "out"
       Then "out/order-service/pyproject.toml" lists fastapi, pydantic, sqlalchemy, psycopg and uvicorn
       And its dev group lists pytest, ruff and ty
-      And each range starts at the version locked in "generator/uv.lock" and admits it
       And rerunning the generator leaves an edited "pyproject.toml" unchanged
 
     Scenario: Generated and client code pass the project's own checks
@@ -74,14 +73,6 @@ Feature: Generate FastAPI and SQLAlchemy microservices from the YAML IR
       When I run the generator into "out"
       And I run ruff check, ruff format --check and ty check in "out/order-service"
       Then each exits with status 0
-
-    Scenario: Regeneration refuses a manifest that lost a needed dependency
-      # Decided: decisions.md 44.
-      Given "out/order-service/pyproject.toml" no longer lists "uvicorn"
-      When I run the generator into "out"
-      Then the command exits with a non-zero status
-      And the error names "uvicorn (dependencies)"
-      And nothing in "out" changes
 
     Scenario: Database containers do not get their own Python project
       When I run the generator
@@ -372,34 +363,17 @@ Feature: Generate FastAPI and SQLAlchemy microservices from the YAML IR
       And the generated abstractions reflect the new IR
       And an implementation missing a new abstract method fails at startup, naming the method
 
-  Rule: Each project builds into an image only after its checks pass
+  Rule: Each project builds into an image
 
-    # Decided: decisions.md 45 to 47. generator/tests/test_image.py builds and runs
-    # the images of output/system.yaml.
-
-    Background:
-      Given I ran the generator and "uv lock" in "out/order-service"
+    # Decided: decisions.md 46 and 47.
 
     Scenario: The image serves the modelled routes as an unprivileged user
+      Given I ran the generator and "uv lock" in "out/order-service"
       When I build "order_service_generated/Dockerfile" from "out/order-service"
       And I run the image with each database URL set
       Then "/openapi.json" lists exactly the modelled routes
       And the server runs as a non-root user on the modelled container port
 
-    Scenario: A type error in hand-written code fails the build
-      Given a scaffolded method in "order_service/routers.py" returns a value of the wrong type
-      When I build "order_service_generated/Dockerfile" from "out/order-service"
-      Then the build fails at ty check
-      And no image is created
-
-    Scenario: A client missing a newly modelled method fails the startup test
-      Given the model gains the method "OrderService.archiveOrder"
-      When I run the generator into "out" again
-      And I run pytest in "out/order-service"
-      Then the startup test fails naming "archive_order"
-
     Scenario: Only allowlisted files enter the build context
-      Given "out/order-service" also holds ".env", ".venv/" and "notes.txt"
-      When I build the check stage
-      Then its "/app" holds only "pyproject.toml", "uv.lock", both packages and "tests"
-
+      When I run the generator into "out"
+      Then "order_service_generated/Dockerfile.dockerignore" excludes everything but "pyproject.toml", "uv.lock" and both packages

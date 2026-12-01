@@ -29,7 +29,6 @@ def test_generates_a_generated_and_a_client_package_per_application(shop_path, t
         'order_service',
         'order_service_generated',
         'pyproject.toml',
-        'tests',
     ]
     generated = project / 'order_service_generated'
     assert (generated / '__init__.py').is_file()
@@ -75,7 +74,6 @@ def test_regeneration_replaces_generated_and_keeps_client_files(shop_path, tmp_p
         'order_service',
         'order_service_generated',
         'pyproject.toml',
-        'tests',
     ]
 
 

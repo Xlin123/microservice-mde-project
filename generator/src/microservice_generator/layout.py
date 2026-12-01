@@ -50,10 +50,7 @@ CLIENT_TEMPLATES = (
 )
 """(template, path inside `<service>/`) for every client file scaffolded once."""
 
-PROJECT_TEMPLATES = (
-    ('project/pyproject.toml.j2', 'pyproject.toml'),
-    ('project/test_startup.py.j2', 'tests/test_startup.py'),
-)
+PROJECT_TEMPLATES = (('project/pyproject.toml.j2', 'pyproject.toml'),)
 """(template, path inside the project directory) for every project file scaffolded once."""
 
 
