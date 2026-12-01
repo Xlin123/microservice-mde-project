@@ -381,16 +381,10 @@ operation Parameter validDirection() : Boolean { return Sequence {'in', 'return'
 operation Parameter validParameterMultiplicity() : Boolean {
   return self.isScalarMultiplicity() or (self.direction.name = 'return' and self.isMultiplicity(0, -1));
 }
+// Defaults are not modelled: the IR and generator have no place for them, so the
+// transformation would drop them silently.
 operation Parameter validDefault() : Boolean {
-  var value = self.defaultValue;
-  if (value.isUndefined()) { return true; }
-  if (self.direction.name <> 'in') { return false; }
-  if (value.isKindOf(LiteralNull)) { return self.isMultiplicity(0, 1); }
-  var type = self.type.primitiveName();
-  return (type = 'String' and value.isKindOf(LiteralString))
-    or (type = 'Integer' and value.isKindOf(LiteralInteger))
-    or (type = 'Boolean' and value.isKindOf(LiteralBoolean))
-    or (type = 'Real' and value.isKindOf(LiteralReal));
+  return self.defaultValue.isUndefined();
 }
 operation Operation validSignature() : Boolean {
   return self.ownedParameter.select(p | p.direction.name = 'return').size() <= 1
@@ -761,9 +755,9 @@ context Parameter {
     check: self.validParameterMultiplicity()
     message: 'CON-52 Method parameter ' + self.name + ' has an unsupported multiplicity'
   }
-  constraint MethodParameterDefaultsMatchDeclarations {
+  constraint MethodParametersHaveNoDefaults {
     check: self.validDefault()
-    message: 'CON-53 Method parameter ' + self.name + ' has an unsupported or incompatible default value'
+    message: 'CON-53 Method parameter ' + self.name + ' has a default value; defaults are not supported'
   }
 }
 

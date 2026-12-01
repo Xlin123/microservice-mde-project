@@ -212,17 +212,12 @@ public class MicroservicesValidationTest {
         good("Python Unicode and soft keywords are valid names", f -> {
             f.service.setName("Échange"); f.utility.setName("match"); f.save.setName("type");
         });
-        good("valid primitive and optional entity defaults", f -> {
-            parameter(f.action, "label", primitive("String"), 0, 1, ParameterDirectionKind.IN_LITERAL)
-                .createDefaultValue(null, null, UMLPackage.Literals.LITERAL_STRING);
-            parameter(f.action, "quantity", primitive("Integer"), 1, 1, ParameterDirectionKind.IN_LITERAL)
-                .createDefaultValue(null, null, UMLPackage.Literals.LITERAL_INTEGER);
-            parameter(f.action, "active", primitive("Boolean"), 0, 1, ParameterDirectionKind.IN_LITERAL)
-                .createDefaultValue(null, null, UMLPackage.Literals.LITERAL_BOOLEAN);
-            parameter(f.action, "amount", primitive("Real"), 1, 1, ParameterDirectionKind.IN_LITERAL)
-                .createDefaultValue(null, null, UMLPackage.Literals.LITERAL_REAL);
-            parameter(f.action, "order", f.order, 0, 1, ParameterDirectionKind.IN_LITERAL)
-                .createDefaultValue(null, null, UMLPackage.Literals.LITERAL_NULL);
+        good("required and optional primitive and entity inputs without defaults", f -> {
+            parameter(f.action, "label", primitive("String"), 0, 1, ParameterDirectionKind.IN_LITERAL);
+            parameter(f.action, "quantity", primitive("Integer"), 1, 1, ParameterDirectionKind.IN_LITERAL);
+            parameter(f.action, "active", primitive("Boolean"), 0, 1, ParameterDirectionKind.IN_LITERAL);
+            parameter(f.action, "amount", primitive("Real"), 1, 1, ParameterDirectionKind.IN_LITERAL);
+            parameter(f.action, "order", f.order, 0, 1, ParameterDirectionKind.IN_LITERAL);
         });
 
         bad("router ownership", 1, f -> f.model.getPackagedElements().add(f.router));
@@ -330,6 +325,16 @@ public class MicroservicesValidationTest {
         bad("required reference to optional input type is checked", 38, f -> f.input.setType(f.order));
         bad("duplicate placeholder inputs", 8, f -> parameter(f.route, "id", primitive("Integer"), 1, 1, ParameterDirectionKind.IN_LITERAL));
         bad("path default is rejected", 38, f -> f.input.createDefaultValue(null, null, UMLPackage.Literals.LITERAL_INTEGER));
+        bad("compatible String default is rejected", 53, f -> parameter(f.action, "label", primitive("String"), 0, 1,
+            ParameterDirectionKind.IN_LITERAL).createDefaultValue(null, null, UMLPackage.Literals.LITERAL_STRING));
+        bad("compatible Integer default is rejected", 53, f -> parameter(f.action, "quantity", primitive("Integer"), 1, 1,
+            ParameterDirectionKind.IN_LITERAL).createDefaultValue(null, null, UMLPackage.Literals.LITERAL_INTEGER));
+        bad("compatible Boolean default is rejected", 53, f -> parameter(f.action, "active", primitive("Boolean"), 0, 1,
+            ParameterDirectionKind.IN_LITERAL).createDefaultValue(null, null, UMLPackage.Literals.LITERAL_BOOLEAN));
+        bad("compatible Real default is rejected", 53, f -> parameter(f.action, "amount", primitive("Real"), 1, 1,
+            ParameterDirectionKind.IN_LITERAL).createDefaultValue(null, null, UMLPackage.Literals.LITERAL_REAL));
+        bad("null default on optional entity input is rejected", 53, f -> parameter(f.action, "order", f.order, 0, 1,
+            ParameterDirectionKind.IN_LITERAL).createDefaultValue(null, null, UMLPackage.Literals.LITERAL_NULL));
         bad("null default on required input", 53, f -> f.input.createDefaultValue(null, null, UMLPackage.Literals.LITERAL_NULL));
         bad("return default is rejected", 53, f -> f.action.getOwnedParameters().get(1).createDefaultValue(null, null, UMLPackage.Literals.LITERAL_NULL));
         bad("missing parameter type", 49, f -> f.input.setType(null));
