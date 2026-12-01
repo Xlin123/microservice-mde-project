@@ -9,7 +9,6 @@
 !uv.lock
 !order_application
 !order_application_generated
-!tests
 **/__pycache__
 **/*.pyc
 **/.env*

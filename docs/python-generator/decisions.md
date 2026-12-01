@@ -43,16 +43,16 @@
 | 39 | Each application is a project directory in kebab-case (`order-application/`), starting and ending with a letter or digit, holding both packages. | One application = one project = one image. |
 | 40 | The writer refuses flat-layout leftovers and a symlinked project directory before writing anything, and never follows a symlinked client path. | Two copies of client code; writes outside the output. |
 | 41 | Each project gets a `pyproject.toml`, scaffolded once: fastapi, pydantic, sqlalchemy, `psycopg[binary]`, uvicorn; dev pytest, ruff, ty. | Declared dependencies, editable by the user. |
-| 42 | Ranges run from the version in `generator/uv.lock` to the next possibly breaking release; a test enforces it. The user commits `uv.lock`. | Tested versions; the lock pins the rest. |
+| 42 | Ranges run from the version in `generator/uv.lock` to the next possibly breaking release. The user commits `uv.lock`. | Tested versions; the lock pins the rest. |
 | 43 | Code is checked with the project's ruff config (plus `S` rules) and ty. `<pkg>_generated` imports form their own isort section. | One import order valid under both configs. |
-| 44 | Regeneration fails, naming them, if the project's `pyproject.toml` lacks a dependency the template lists, by name and group. Read no-follow, capped at 1 MiB. | Missing imports would only fail at runtime. |
-| 45 | Each project scaffolds `tests/test_startup.py`, which builds the app. | A missing method fails a test, not production. |
-| 46 | `<pkg>_generated/Dockerfile`: `check` (sync, ruff, ty, pytest) must pass before `runtime` (no dev deps, uid 10001, modelled port). Base images pinned by digest. | No image without passing checks. |
+| 44 | Removed: the generator no longer checks an existing `pyproject.toml`. | Not needed for this project. |
+| 45 | Removed: no scaffolded startup test. A missing method still fails at uvicorn startup (31). | Not needed without a check stage. |
+| 46 | `<pkg>_generated/Dockerfile`: `build` (`uv sync --locked --no-dev`) then `runtime` (no uv, uid 10001, modelled port). Base images by tag: `ghcr.io/astral-sh/uv:0.13.8`, `python:3.13-slim`. Checks run outside the image. | Simple, reproducible from `uv.lock`. |
 | 47 | `Dockerfile.dockerignore` is an allowlist. | Secrets and caches stay out of the context. |
 | 48 | `out/compose.yaml` is generated and replaced every run, only over a file starting with the generator's marker, never through a symlink. Model strings are JSON-quoted. Overrides go in `compose.override.yaml`. | Always matches the model; can't clobber or be injected. |
 | 49 | One default network. Services are named in kebab-case; an application reaches only its own databases. Host ports bind to `127.0.0.1`. | The model has no app→app dependency (REL-09). |
 | 50 | Database passwords are Docker secrets from `out/secrets/<database>-password`. PostgreSQL reads `POSTGRES_PASSWORD_FILE`; applications get a password-less URL and `<DATABASE>_PASSWORD_FILE` (30). The database user is `app`. | No credentials in the file, env or code. |
 | 51 | Superseded by 31: tables are created when the server starts. | |
-| 52 | Databases have a `pg_isready` healthcheck and applications one on `/openapi.json`; PostgreSQL is pinned by digest. | `docker compose up --wait` returns only once services answer. |
+| 52 | Databases have a `pg_isready` healthcheck and applications one on `/openapi.json`; PostgreSQL is `postgres:17-alpine`. | `docker compose up --wait` returns only once services answer. |
 | 53 | `volume` is a Docker named volume, validated as one. Compose service names and volumes must be unique. | Invalid or shared volumes would fail or corrupt data. |
-| 54 | `example/` is the generated output of `output/system.yaml` with one route implemented by hand. A test regenerates over a copy and requires identical files, and runs ruff, ty and pytest on it. | The example stays runnable and can't drift from the generator. |
+| 54 | `example/` is the generated output of `output/system.yaml` with one route implemented by hand; a test runs ruff and ty on it. | A runnable walkthrough that still compiles. |

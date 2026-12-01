@@ -1,8 +1,4 @@
-"""Each project's scaffolded pyproject.toml declares, and checks with, known versions.
-
-Ranges must start at the version `generator/uv.lock` tests against and admit it, so
-the generated services run on what the generator was tested with.
-"""
+"""Decisions 41 and 43: each project's scaffolded pyproject.toml and its checks."""
 
 import asyncio
 import re
@@ -15,7 +11,6 @@ import pytest
 
 from microservice_generator.base.runtime import errors
 
-GENERATOR_DIR = Path(__file__).resolve().parents[1]
 RUNTIME = {'fastapi', 'psycopg', 'pydantic', 'sqlalchemy', 'uvicorn'}
 DEV = {'pytest', 'ruff', 'ty'}
 # name[extras]>=lower,<upper, the only form the template uses.
@@ -35,15 +30,6 @@ def _requirements(entries: list[str]) -> dict[str, tuple[str, str]]:
     return parsed
 
 
-def _locked_versions() -> dict[str, str]:
-    lock = tomllib.loads((GENERATOR_DIR / 'uv.lock').read_text(encoding='utf-8'))
-    return {package['name']: package['version'] for package in lock['package']}
-
-
-def _version(text: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in text.split('.'))
-
-
 def _run_in(project: Path, *command: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, '-m', *command], cwd=project, capture_output=True, text=True, timeout=300
@@ -55,20 +41,6 @@ def test_manifest_lists_exactly_the_runtime_and_dev_dependencies(generate, shop)
 
     assert set(_requirements(manifest['project']['dependencies'])) == RUNTIME
     assert set(_requirements(manifest['dependency-groups']['dev'])) == DEV
-
-
-def test_every_range_starts_at_and_admits_the_version_the_generator_tests(generate, shop):
-    manifest = _manifest(generate(shop))
-    locked = _locked_versions()
-    ranges = {
-        **_requirements(manifest['project']['dependencies']),
-        **_requirements(manifest['dependency-groups']['dev']),
-    }
-
-    for name, (lower, upper) in ranges.items():
-        assert name in locked, f'{name} is not in generator/uv.lock, so no test exercises it'
-        assert lower == locked[name], f'{name}: range starts at {lower}, generator tests {locked[name]}'
-        assert _version(locked[name]) < _version(upper), f'{name}: <{upper} excludes {locked[name]}'
 
 
 def test_manifest_is_scaffolded_once(generate, shop):

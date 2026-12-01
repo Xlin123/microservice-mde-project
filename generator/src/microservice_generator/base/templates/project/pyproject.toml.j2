@@ -26,20 +26,11 @@ dev = [
 # The service is run from this directory, not installed.
 package = false
 
-[tool.pytest.ini_options]
-# Tests import the packages from this directory, as uvicorn does.
-pythonpath = ["."]
-testpaths = ["tests"]
-
 [tool.ruff]
 line-length = {{ line_length }}
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "S"]
-
-[tool.ruff.lint.per-file-ignores]
-# pytest reports failures through assert.
-"tests/**" = ["S101"]
 
 [tool.ruff.lint.isort]
 # Imports from the generated package form their own block, after third-party

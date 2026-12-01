@@ -13,9 +13,7 @@ uv run pytest
 Each application becomes `out/<project>/`, e.g. `out/order-application/`:
 
 - `order_application_generated/`: replaced every run; don't edit.
-- `order_application/`, `pyproject.toml`, `tests/`: created once; yours.
-
-The generator refuses to run if `pyproject.toml` loses a dependency the generated code needs.
+- `order_application/`, `pyproject.toml`: created once; yours.
 
 From the project directory:
 
@@ -24,12 +22,12 @@ uv lock                       # once; commit uv.lock
 export ORDER_DATABASE_URL='postgresql+psycopg://<user>:<password>@localhost:5433/orders_db'
 # or: a URL without the password, plus ORDER_DATABASE_PASSWORD_FILE=<path to the password>
 uv run uvicorn order_application.main:app
-uv run ruff check . && uv run ruff format --check . && uv run ty check . && uv run pytest
+uv run ruff check . && uv run ruff format --check . && uv run ty check .
 docker build -f order_application_generated/Dockerfile -t order-application .
 ```
 
-Stubs answer 501 until you implement them in `order_application/routers.py`. The image
-builds only if the checks pass. The server creates missing tables when it starts.
+Stubs answer 501 until you implement them in `order_application/routers.py`. The server
+creates missing tables when it starts.
 
 Run the whole system with Docker Compose, from `out/`, after `uv lock` in each project:
 
