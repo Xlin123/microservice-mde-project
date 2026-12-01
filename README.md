@@ -39,6 +39,8 @@ docker compose up --build --wait   # returns once each app is serving, so it rea
 docker compose exec order-database psql -U app -d orders_db -c '\dt'   # the tables the app created
 ```
 
+A worked example with every step, from model to a database round trip: `example/`.
+
 Design: `docs/python-generator/`.
 
 ## Running the EVL validation

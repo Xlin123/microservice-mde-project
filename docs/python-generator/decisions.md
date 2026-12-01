@@ -55,4 +55,4 @@
 | 51 | Superseded by 31: tables are created when the server starts. | |
 | 52 | Databases have a `pg_isready` healthcheck and applications one on `/openapi.json`; PostgreSQL is pinned by digest. | `docker compose up --wait` returns only once services answer. |
 | 53 | `volume` is a Docker named volume, validated as one. Compose service names and volumes must be unique. | Invalid or shared volumes would fail or corrupt data. |
-
+| 54 | `example/` is the generated output of `output/system.yaml` with one route implemented by hand. A test regenerates over a copy and requires identical files, and runs ruff, ty and pytest on it. | The example stays runnable and can't drift from the generator. |
