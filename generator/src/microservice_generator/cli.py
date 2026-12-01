@@ -3,17 +3,21 @@
 Example:
     uv run microservice-generator ../documentation/examples/shop.yaml out
 
+Each application gets two packages in the output directory: `<service>_generated/`,
+replaced on every run, and `<service>/`, where only missing files are created. Client
+files that already exist are never changed.
+
 Exits 0 on success and 1 if the IR is invalid or the output directory is unusable.
-Nothing is written unless generation succeeds completely.
+Nothing is written if the IR is invalid.
 """
 
 import argparse
 from pathlib import Path
 
 from microservice_generator.errors import IRError
-from microservice_generator.layout import project_files
+from microservice_generator.layout import plan
 from microservice_generator.loader import load_system
-from microservice_generator.writer import OutputDirectoryError, write_tree
+from microservice_generator.writer import OutputDirectoryError, write_output
 from microservice_generator.yaml_source import MAX_IR_BYTES
 
 
@@ -36,15 +40,23 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument('ir', type=Path, help='system IR YAML file')
-    parser.add_argument('output', type=Path, help='output directory; must not exist or be empty')
+    parser.add_argument('output', type=Path, help='output directory; created if missing')
     args = parser.parse_args(argv)
     try:
-        system = load_system(read_ir(args.ir))
-        write_tree(args.output, project_files(system))
+        text = read_ir(args.ir)
     except FileNotFoundError:
         parser.exit(1, f'{parser.prog}: error: IR file not found: {args.ir}\n')
+    except IRError as error:
+        parser.exit(1, f'{parser.prog}: error: {error}\n')
+    try:
+        services = plan(load_system(text))
+        created = write_output(args.output, services)
     except IRError as error:
         parser.exit(1, f'{parser.prog}: error: {args.ir}: {error}\n')
     except OutputDirectoryError as error:
         parser.exit(1, f'{parser.prog}: error: {error}\n')
+    for service in services:
+        print(f'generated {args.output / service.generated_package}/')
+    for relative in created:
+        print(f'created   {args.output / relative}')
     return 0

@@ -1,21 +1,19 @@
 # One application and one database, matching the Background of
-# docs/python-generator/generator.feature.
+# docs/python-generator/generator.feature. Same format as output/system.yaml.
 version: "1.0"
 
 model:
   name: shop
 
 containers:
-  order_service:
-    name: order-service
+  order-service:
     kind: application
     ports:
       host: 8001
       container: 8080
-    depends_on: [orders_db]
+    depends_on: [orders-db]
 
-  orders_db:
-    name: orders-db
+  orders-db:
     kind: database
     ports:
       host: 5433
@@ -24,25 +22,22 @@ containers:
     volume: orders-db-data
 
 classes:
-  orders_router:
-    name: OrdersRouter
+  order-service.OrdersRouter:
     kind: router
-    container: order_service
-    depends_on: [order_service_class]
+    container: order-service
+    depends_on: [order-service.OrderService]
     prefix: /orders
     methods:
-      orders_router_list:
-        name: listOrders
-        calls: [order_service_list]
+      listOrders:
+        calls: [order-service.OrderService.listOrders]
         http:
           method: GET
           path: /
         returns:
-          type: order
+          type: orders-db.Order
           multiplicity: "0..*"
-      orders_router_get:
-        name: getOrder
-        calls: [order_service_get]
+      getOrder:
+        calls: [order-service.OrderService.getOrder]
         http:
           method: GET
           path: /{order_id}
@@ -50,10 +45,9 @@ classes:
           order_id:
             type: Integer
         returns:
-          type: order
-      orders_router_create:
-        name: createOrder
-        calls: [order_service_create]
+          type: orders-db.Order
+      createOrder:
+        calls: [order-service.OrderService.createOrder]
         http:
           method: POST
           path: /
@@ -61,10 +55,9 @@ classes:
           customer_id:
             type: Integer
         returns:
-          type: order
-      orders_router_delete:
-        name: deleteOrder
-        calls: [order_service_delete]
+          type: orders-db.Order
+      deleteOrder:
+        calls: [order-service.OrderService.deleteOrder]
         http:
           method: DELETE
           path: /{order_id}
@@ -72,81 +65,70 @@ classes:
           order_id:
             type: Integer
 
-  order_service_class:
-    name: OrderService
+  order-service.OrderService:
     kind: service
-    container: order_service
-    depends_on: [order_repository]
+    container: order-service
+    depends_on: [order-service.OrderRepository]
     methods:
-      order_service_list:
-        name: listOrders
-        calls: [order_repository_find_all]
+      listOrders:
+        calls: [order-service.OrderRepository.findAll]
         parameters:
           status:
             type: String
             multiplicity: "0..1"
         returns:
-          type: order
+          type: orders-db.Order
           multiplicity: "0..*"
-      order_service_get:
-        name: getOrder
-        calls: [order_repository_find]
+      getOrder:
+        calls: [order-service.OrderRepository.find]
         parameters:
           order_id:
             type: Integer
         returns:
-          type: order
-      order_service_create:
-        name: createOrder
-        calls: [order_repository_save]
+          type: orders-db.Order
+      createOrder:
+        calls: [order-service.OrderRepository.save]
         parameters:
           customer_id:
             type: Integer
         returns:
-          type: order
-      order_service_delete:
-        name: deleteOrder
-        calls: [order_repository_delete]
+          type: orders-db.Order
+      deleteOrder:
+        calls: [order-service.OrderRepository.delete]
         parameters:
           order_id:
             type: Integer
 
-  order_repository:
-    name: OrderRepository
+  order-service.OrderRepository:
     kind: repository
-    container: order_service
-    depends_on: [order, customer]
+    container: order-service
+    depends_on: [orders-db.Order, orders-db.Customer]
     methods:
-      order_repository_find_all:
-        name: findAll
+      findAll:
         returns:
-          type: order
+          type: orders-db.Order
           multiplicity: "0..*"
-      order_repository_find:
-        name: find
+      find:
         parameters:
           order_id:
             type: Integer
         returns:
-          type: order
+          type: orders-db.Order
           multiplicity: "0..1"
-      order_repository_save:
-        name: save
+      save:
         parameters:
           customer_id:
             type: Integer
         returns:
-          type: order
-      order_repository_delete:
-        name: delete
+          type: orders-db.Order
+      delete:
         parameters:
           order_id:
             type: Integer
 
-  customer:
-    name: Customer
+  orders-db.Customer:
     kind: entity
-    container: orders_db
+    container: orders-db
     attributes:
       id:
         type: Integer
@@ -157,10 +139,9 @@ classes:
         type: String
         multiplicity: "0..1"
 
-  order:
-    name: Order
+  orders-db.Order:
     kind: entity
-    container: orders_db
+    container: orders-db
     attributes:
       id:
         type: Integer
@@ -168,9 +149,9 @@ classes:
       status:
         type: String
     associations:
-      order_customer:
+      customer:
         role: customer
-        target: customer
+        target: orders-db.Customer
         multiplicity: "1"
         inverse:
           role: orders

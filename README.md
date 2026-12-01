@@ -2,27 +2,51 @@
 
 ## Generating the Python services
 
-`generator/` turns a system IR file (format: `documentation/generalized-system-schema.yaml`)
-into one Python package per application container. It needs [uv](https://docs.astral.sh/uv/).
+`generator/` turns the system IR into Python packages. The IR format is
+`documentation/generalized-system-schema.yaml`; `output/system.yaml`, produced from the
+UML model by `ant -f build.xml`, is the source of truth. It needs
+[uv](https://docs.astral.sh/uv/).
 
 ```bash
 cd generator
-uv run microservice-generator tests/fixtures/shop.yaml out
+uv run microservice-generator ../output/system.yaml out
 uv run pytest
 ```
 
-Serve a generated application and open http://127.0.0.1:8000/docs:
+Each application container gets two packages in the output directory, named after it in
+snake_case (`OrderApplication` → `order_application`):
+
+- `<service>_generated/`: abstractions derived from the model, with no business
+  logic. Replaced on every run; do not edit.
+- `<service>/`: your implementations. Files are created only if missing and are
+  never changed afterwards.
+
+The first run scaffolds stub implementations that answer 501, so the service runs
+straight away. Each database it depends on needs its URL in `<DATABASE>_URL`, e.g.
+`ORDER_DATABASE_URL` for `OrderDatabase`. Serve it and open http://127.0.0.1:8000/docs:
 
 ```bash
-uv run --no-project --with fastapi --with uvicorn \
-    uvicorn order_service.app.main:app --app-dir out
+export ORDER_DATABASE_URL='postgresql+psycopg://<user>:<password>@localhost:5433/orders_db'
+uv run --no-project --with fastapi --with uvicorn --with sqlalchemy --with 'psycopg[binary]' \
+    uvicorn order_application.main:app --app-dir out
 ```
 
-Routes answer 501 until their service methods are implemented.
+Tables are not created at startup. To create them once, from `out/` with the same
+environment:
 
-The output directory must not exist or must be empty. Nothing is written if the IR is
-invalid; the error names the offending IR location and, where relevant, its CON-xx rule.
-Acceptance criteria are in `docs/python-generator/generator.feature`, decisions in
+```bash
+uv run --no-project --with sqlalchemy --with 'psycopg[binary]' python -c \
+    'from order_application_generated.db import models, session; models.OrderDatabaseBase.metadata.create_all(session.order_database_engine())'
+```
+
+Implement a route by editing its method in `out/order_application/routers.py`. Rerunning
+the generator keeps your edits; if the model gains a method, startup fails naming it until
+you implement it. The PostgreSQL tests need Docker; they start a throwaway
+`postgres:17-alpine` container.
+
+Nothing is written if the IR is invalid; the error names the offending IR location and,
+where relevant, its CON-xx rule. The design is in `docs/python-generator/architecture.md`,
+acceptance criteria in `docs/python-generator/generator.feature`, and decisions in
 `docs/python-generator/decisions.md`.
 
 ## Running the EVL validation

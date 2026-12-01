@@ -6,12 +6,14 @@ alphabet), because every accepted string ends up in generated source or on disk.
 Example:
     assert is_python_identifier('order_id')
     assert package_name('order-service') == 'order_service'
+    assert package_name('OrderApplication') == 'order_application'
     assert path_parameters('/{order_id}/items') == ('order_id',)
 """
 
 import keyword
 import re
 
+_WORD_BOUNDARY = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
 _PATH_LITERAL = re.compile(r'[A-Za-z0-9._~-]+')
 _PATH_PARAMETER = re.compile(r'\{([A-Za-z_][A-Za-z0-9_]*)\}')
 
@@ -23,13 +25,19 @@ def is_python_identifier(name: str) -> bool:
     )
 
 
+def snake_case(name: str) -> str:
+    """Split camelCase and PascalCase words with `_` and lower-case the result."""
+    return _WORD_BOUNDARY.sub('_', name).lower()
+
+
 def package_name(container_name: str) -> str | None:
     """The Python package name for a container, or None if it cannot be one.
 
-    `-` becomes `_` and the result is lower-cased; anything else that is not
+    `-` becomes `_` and the result is snake_case, so `OrderApplication` and
+    `order-application` both become `order_application`. Anything else that is not
     identifier-safe, including `/`, `\\` and `.`, makes the name unusable.
     """
-    candidate = container_name.replace('-', '_').lower()
+    candidate = snake_case(container_name.replace('-', '_'))
     return candidate if is_python_identifier(candidate) else None
 
 

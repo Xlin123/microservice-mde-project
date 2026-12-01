@@ -1,0 +1,22 @@
+{% from '_macros.j2' import stub_methods %}
+"""Implementations of {{ service.name }}'s business services.
+
+Created once by microservice-generator and never overwritten: this file is yours.
+Each stub answers 501 until you implement it. The abstract signatures are in
+{{ service.generated_package }}.services.
+"""
+{% if service.services %}
+{% set imports = (['schemas', 'services'] | sort) if service.uses_schemas(service.services) else ['services'] %}
+
+from {{ service.generated_package }} import {{ imports | join(', ') }}
+{% if service.services | selectattr('methods') | list %}
+from {{ service.generated_package }}.runtime.errors import NotImplementedOperation
+{% endif %}
+{% for cls in service.services %}
+
+
+class {{ cls.implementation }}(services.{{ cls.name }}):
+    """Implements {{ cls.name }}."""
+{{ stub_methods(cls) }}
+{%- endfor %}
+{% endif %}

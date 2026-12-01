@@ -1,0 +1,61 @@
+{#- A def line that fits on one line, or else one entry per line with a trailing comma,
+    which ruff format keeps as written. -#}
+{% macro def_line(indent, name, parts, returns, suffix=':') -%}
+{%- set one = indent ~ 'def ' ~ name ~ '(' ~ parts | join(', ') ~ ') -> ' ~ returns ~ suffix -%}
+{%- if one | length <= line_length -%}
+{{ one }}
+{%- else -%}
+{{ indent }}def {{ name }}(
+{% for part in parts %}
+{{ indent }}    {{ part }},
+{% endfor %}
+{{ indent }}) -> {{ returns }}{{ suffix }}
+{%- endif -%}
+{%- endmacro %}
+
+{#- A call `prefix(arguments)`, wrapped like def_line when it does not fit. -#}
+{% macro call_line(indent, prefix, arguments) -%}
+{%- set one = indent ~ prefix ~ '(' ~ arguments | join(', ') ~ ')' -%}
+{%- if one | length <= line_length -%}
+{{ one }}
+{%- else -%}
+{{ indent }}{{ prefix }}(
+{% for argument in arguments %}
+{{ indent }}    {{ argument }},
+{% endfor %}
+{{ indent }})
+{%- endif -%}
+{%- endmacro %}
+
+{#- Constructor storing each dependency; omitted when there are none. -#}
+{% macro constructor(cls, own_module) %}
+{% if cls.dependencies %}
+{% set entries = namespace(parts=['self', '*']) %}
+{% for dependency in cls.dependencies %}
+{% set entries.parts = entries.parts + [dependency.name ~ ': ' ~ ('' if dependency.module == own_module else dependency.module ~ '.') ~ dependency.class_name] %}
+{% endfor %}
+
+{{ def_line('    ', '__init__', entries.parts, 'None') }}
+{% for dependency in cls.dependencies %}
+        self.{{ dependency.name }} = {{ dependency.name }}
+{% endfor %}
+{% endif %}
+{% endmacro %}
+
+{#- One abstract method per method view. -#}
+{% macro abstract_methods(cls) %}
+{% for method in cls.methods %}
+
+    @abc.abstractmethod
+{{ def_line('    ', method.name, method.parameter_list(True), method.returns, ': ...') }}
+{% endfor %}
+{% endmacro %}
+
+{#- One stub per method view, raising NotImplementedOperation until implemented. -#}
+{% macro stub_methods(cls) %}
+{% for method in cls.methods %}
+
+{{ def_line('    ', method.name, method.parameter_list(True), method.returns) }}
+        raise NotImplementedOperation({{ method.operation | pyrepr }})
+{% endfor %}
+{% endmacro %}

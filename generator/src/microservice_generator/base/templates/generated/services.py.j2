@@ -1,0 +1,25 @@
+{% from '_macros.j2' import abstract_methods, constructor %}
+{% include '_generated_header.j2' %}
+"""Abstract business services of {{ service.name }}.
+
+Implement them in {{ service.package }}.services.
+"""
+{% if service.services %}
+
+from __future__ import annotations
+
+import abc
+{% set imports = service.imports(service.services, 'services') %}
+{% if imports %}
+
+from {{ service.generated_package }} import {{ imports | join(', ') }}
+{% endif %}
+{% for cls in service.services %}
+
+
+class {{ cls.name }}(abc.ABC):
+    """The business service {{ cls.name }}."""
+{{ constructor(cls, 'services') }}
+{{- abstract_methods(cls) -}}
+{% endfor %}
+{% endif %}
