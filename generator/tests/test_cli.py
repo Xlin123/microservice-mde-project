@@ -25,7 +25,11 @@ def test_generates_a_generated_and_a_client_package_per_application(shop_path, t
 
     assert sorted(path.name for path in output.iterdir()) == [PROJECT]
     project = output / PROJECT
-    assert sorted(path.name for path in project.iterdir()) == ['order_service', 'order_service_generated']
+    assert sorted(path.name for path in project.iterdir()) == [
+        'order_service',
+        'order_service_generated',
+        'pyproject.toml',
+    ]
     generated = project / 'order_service_generated'
     assert (generated / '__init__.py').is_file()
     assert (generated / MARKER_FILE).is_file()
@@ -66,7 +70,11 @@ def test_regeneration_replaces_generated_and_keeps_client_files(shop_path, tmp_p
     assert (project / 'order_service' / 'impl.py').read_text(encoding='utf-8') == '# also mine\n'
     assert not stale.exists()
     assert 'created' not in capsys.readouterr().out
-    assert sorted(path.name for path in project.iterdir()) == ['order_service', 'order_service_generated']
+    assert sorted(path.name for path in project.iterdir()) == [
+        'order_service',
+        'order_service_generated',
+        'pyproject.toml',
+    ]
 
 
 def test_other_files_in_the_output_directory_are_left_alone(shop_path, tmp_path):

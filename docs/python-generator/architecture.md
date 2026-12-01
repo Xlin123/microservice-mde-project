@@ -23,6 +23,7 @@ flowchart LR
 | base | `generator/src/microservice_generator/base/` | by us, in the generator | `templates/`: Jinja2 templates, one per generated file. `runtime/`: plain Python copied verbatim into every generated package. |
 | generated | `out/<project>/<service>_generated/` | every run, replaced whole | Abstract routers, services and repositories; Pydantic schemas; SQLAlchemy models; engine factories; `create_app()`. No business logic. |
 | client | `out/<project>/<service>/` | first run only, per file | Concrete subclasses of the generated abstracts and `main.py`. Owned by the user. |
+| project | `out/<project>/pyproject.toml` | first run only | Runtime and dev dependency ranges, and the ruff configuration generated and client code are checked with. Owned by the user. |
 
 `<service>` is the application's package name, e.g. `order_service`, and `<project>`
 the same name in kebab-case, e.g. `order-service`. Each application is one project
@@ -43,6 +44,8 @@ generator/src/microservice_generator/
         repositories.py.j2
         db/models.py.j2
         db/session.py.j2
+      project/                rendered into <project>/ only if the file is missing
+        pyproject.toml.j2
       client/                 rendered into <service>/ only if the file is missing
         __init__.py.j2
         main.py.j2

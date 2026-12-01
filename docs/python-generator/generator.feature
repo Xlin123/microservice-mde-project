@@ -61,6 +61,20 @@ Feature: Generate FastAPI and SQLAlchemy microservices from the YAML IR
       And the error names the leftover path and where to move the client code
       And nothing in "out" changes
 
+    Scenario: Each project declares the dependencies it was tested with
+      # Decided: decisions.md 41 and 42.
+      When I run the generator into "out"
+      Then "out/order-service/pyproject.toml" lists fastapi, pydantic, sqlalchemy, psycopg and uvicorn
+      And its dev group lists pytest, ruff and ty
+      And each range starts at the version locked in "generator/uv.lock" and admits it
+      And rerunning the generator leaves an edited "pyproject.toml" unchanged
+
+    Scenario: Generated and client code pass the project's own checks
+      # Decided: decisions.md 43.
+      When I run the generator into "out"
+      And I run ruff check, ruff format --check and ty check in "out/order-service"
+      Then each exits with status 0
+
     Scenario: Database containers do not get their own Python project
       When I run the generator
       Then no project directory is generated for "orders-db"

@@ -21,27 +21,42 @@ after it in kebab-case, holding two packages named in snake_case. For
   model, with no business logic. Replaced on every run; do not edit.
 - `out/order-application/order_application/`: your implementations. Files are created
   only if missing and are never changed afterwards.
+- `out/order-application/pyproject.toml`: the project's dependencies and its ruff
+  configuration, also created only if missing. Each range starts at the version the
+  generator is tested with. Add the dependencies your implementations need.
 
 Output from the earlier flat layout (`out/order_application/` beside
 `out/order_application_generated/`) is refused; generate into a new directory and move
 your client code into the project directory.
 
 The first run scaffolds stub implementations that answer 501, so the service runs
-straight away. Each database it depends on needs its URL in `<DATABASE>_URL`, e.g.
-`ORDER_DATABASE_URL` for `OrderDatabase`. Serve it and open http://127.0.0.1:8000/docs:
+straight away. Lock its dependencies once, and commit `uv.lock` with your code:
+
+```bash
+cd out/order-application
+uv lock
+```
+
+Each database it depends on needs its URL in `<DATABASE>_URL`, e.g.
+`ORDER_DATABASE_URL` for `OrderDatabase`. Serve it from the project directory and open
+http://127.0.0.1:8000/docs:
 
 ```bash
 export ORDER_DATABASE_URL='postgresql+psycopg://<user>:<password>@localhost:5433/orders_db'
-uv run --no-project --with fastapi --with uvicorn --with sqlalchemy --with 'psycopg[binary]' \
-    uvicorn order_application.main:app --app-dir out/order-application
+uv run uvicorn order_application.main:app
 ```
 
-Tables are not created at startup. To create them once, from `out/order-application/`
-with the same environment:
+Tables are not created at startup. To create them once, with the same environment:
 
 ```bash
-uv run --no-project --with sqlalchemy --with 'psycopg[binary]' python -c \
+uv run python -c \
     'from order_application_generated.db import models, session; models.OrderDatabaseBase.metadata.create_all(session.order_database_engine())'
+```
+
+Check generated and hand-written code together, with the project's own pinned tools:
+
+```bash
+uv run ruff check . && uv run ruff format --check . && uv run ty check .
 ```
 
 Implement a route by editing its method in
