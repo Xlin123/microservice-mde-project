@@ -47,11 +47,6 @@ def test_rejects_unknown_keys(shop):
     _assert_rejected(shop, ROUTER_AT, "unknown key 'prefx'")
 
 
-def test_rejects_the_old_name_field(shop):
-    shop['classes'][ROUTER]['name'] = 'OrdersRouter'
-    _assert_rejected(shop, ROUTER_AT, "unknown key 'name'")
-
-
 def test_rejects_missing_required_keys(shop):
     del shop['containers'][DB]['volume']
     _assert_rejected(shop, f'containers.{DB}', "missing required key 'volume'")

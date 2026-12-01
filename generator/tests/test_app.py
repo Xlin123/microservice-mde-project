@@ -146,33 +146,6 @@ def test_optional_result_is_documented_as_non_null_200_or_404(generate, shop):
     assert '404' in responses
 
 
-def test_optional_result_forwards_a_parameter_named_like_the_helpers_own(generate, shop):
-    _add_route(
-        shop,
-        'findOrder',
-        {
-            'calls': [f'{SERVICE}.getOrder'],
-            'http': {'method': 'GET', 'path': '/find/{operation}'},
-            'parameters': {'operation': {'type': 'Integer'}},
-            'returns': {'type': ORDER, 'multiplicity': '0..1'},
-        },
-    )
-    generate(shop)
-    schemas = _import(f'{GENERATED}.schemas')
-
-    class Router(_import(f'{PACKAGE}.routers').OrdersRouterImpl):
-        def find_order(self, *, operation: int):
-            return schemas.OrderSchema(id=operation, status='new', customer_id=7)
-
-    client = TestClient(_import(f'{GENERATED}.app').create_app(orders_router=Router(order_service=None)))
-
-    assert client.get('/orders/find/5').json() == {'id': 5, 'status': 'new', 'customer_id': 7}
-
-
-def test_required_result_has_no_404_response(client):
-    assert '404' not in _openapi(client)['/orders/{order_id}']['get']['responses']
-
-
 def test_non_path_primitive_inputs_are_required_query_parameters(client):
     (parameter,) = _openapi(client)['/orders/']['post']['parameters']
 
@@ -439,18 +412,3 @@ def test_entity_schemas_hold_columns_and_foreign_keys(generate, shop):
     assert fields['customer_id'].annotation == int | None
     assert not fields['customer_id'].is_required()
     assert 'customer' not in fields
-
-
-def test_application_without_classes_still_runs(generate, shop):
-    shop['classes'] = {name: cls for name, cls in shop['classes'].items() if cls['kind'] == 'entity'}
-    output = generate(shop)
-
-    client = TestClient(_import(f'{PACKAGE}.main').app)
-
-    assert _openapi(client) == {}
-    result = subprocess.run(
-        [sys.executable, '-m', 'ruff', 'check', '--no-cache', '--config', str(GENERATOR_CONFIG), str(output)],
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stdout

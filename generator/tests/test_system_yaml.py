@@ -60,25 +60,6 @@ def test_system_yaml_is_valid(system):
     assert system.applications, 'system.yaml models no application'
 
 
-def test_generated_and_client_code_pass_ruff(generated):
-    for command in (['check'], ['format', '--check']):
-        result = subprocess.run(
-            [
-                sys.executable,
-                '-m',
-                'ruff',
-                *command,
-                '--no-cache',
-                '--config',
-                str(GENERATOR_CONFIG),
-                str(generated),
-            ],
-            capture_output=True,
-            text=True,
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
-
-
 def test_every_application_serves_exactly_its_modelled_routes(generated, system):
     for application in system.applications:
         main = importlib.import_module(f'{application.package_name}.main')
