@@ -36,6 +36,8 @@ GENERATED_TEMPLATES = (
     ('generated/db/__init__.py.j2', 'db/__init__.py'),
     ('generated/db/models.py.j2', 'db/models.py'),
     ('generated/db/session.py.j2', 'db/session.py'),
+    ('generated/Dockerfile.j2', 'Dockerfile'),
+    ('generated/Dockerfile.dockerignore.j2', 'Dockerfile.dockerignore'),
 )
 """(template, path inside `<service>_generated/`) for every generated file."""
 
@@ -48,7 +50,10 @@ CLIENT_TEMPLATES = (
 )
 """(template, path inside `<service>/`) for every client file scaffolded once."""
 
-PROJECT_TEMPLATES = (('project/pyproject.toml.j2', 'pyproject.toml'),)
+PROJECT_TEMPLATES = (
+    ('project/pyproject.toml.j2', 'pyproject.toml'),
+    ('project/test_startup.py.j2', 'tests/test_startup.py'),
+)
 """(template, path inside the project directory) for every project file scaffolded once."""
 
 
@@ -115,17 +120,20 @@ def _service_output(system: System, application: ApplicationContainer) -> Servic
     entities = application_entities(system, application)
     naming.check_application(system, application, entities)
     service = service_view(system, application, entities)
-    generated = {PurePosixPath(path): _render(template, service) for template, path in GENERATED_TEMPLATES}
+    project = _project(application)
+    generated = {
+        PurePosixPath(path): render(template, service=service, project=project)
+        for template, path in GENERATED_TEMPLATES
+    }
     for path, source in runtime_files().items():
         generated[PurePosixPath('runtime') / path] = source
-    project = _project(application)
     client = {
         PurePosixPath(service.package) / path: _render(template, service)
         for template, path in CLIENT_TEMPLATES
     }
     for template, path in PROJECT_TEMPLATES:
         client[PurePosixPath(path)] = render(
-            template, project=project, generated_package=service.generated_package
+            template, service=service, project=project, generated_package=service.generated_package
         )
     return ServiceOutput(project, service.package, generated, client)
 

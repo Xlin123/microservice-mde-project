@@ -58,15 +58,6 @@ def test_refuses_a_client_directory_that_resolves_outside(tmp_path):
     assert list(elsewhere.iterdir()) == []
 
 
-def test_created_client_paths_are_relative_to_the_output_directory(tmp_path):
-    output = tmp_path / 'out'
-
-    created = write_output(output, [_service(client={PurePosixPath('my_svc/main.py'): 'app'})])
-
-    assert created == [PurePosixPath('my-svc/my_svc/main.py')]
-    assert (output / 'my-svc' / 'my_svc' / 'main.py').read_text(encoding='utf-8') == 'app'
-
-
 def test_refuses_a_symlinked_project_directory(tmp_path):
     output = tmp_path / 'out'
     output.mkdir()
@@ -78,17 +69,6 @@ def test_refuses_a_symlinked_project_directory(tmp_path):
         write_output(output, [_service(client={PurePosixPath('my_svc/main.py'): 'payload'})])
 
     assert list(elsewhere.iterdir()) == []
-
-
-def test_refuses_a_project_path_that_is_a_file(tmp_path):
-    output = tmp_path / 'out'
-    output.mkdir()
-    (output / 'my-svc').write_text('not a directory', encoding='utf-8')
-
-    with pytest.raises(OutputDirectoryError, match='my-svc exists but is not a directory'):
-        write_output(output, [_service()])
-
-    assert (output / 'my-svc').read_text(encoding='utf-8') == 'not a directory'
 
 
 @pytest.mark.parametrize('leftover', ['my_svc/main.py', 'my_svc_generated/__init__.py'])

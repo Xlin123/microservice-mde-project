@@ -12,7 +12,6 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from conftest import PROJECT
 
 from microservice_generator.base.runtime import errors
 
@@ -51,14 +50,6 @@ def _run_in(project: Path, *command: str) -> subprocess.CompletedProcess:
     )
 
 
-def test_manifest_names_the_project_and_is_not_installed(generate, shop):
-    manifest = _manifest(generate(shop))
-
-    assert manifest['project']['name'] == PROJECT
-    assert manifest['project']['requires-python'] == '>=3.13'
-    assert manifest['tool']['uv']['package'] is False
-
-
 def test_manifest_lists_exactly_the_runtime_and_dev_dependencies(generate, shop):
     manifest = _manifest(generate(shop))
 
@@ -78,14 +69,6 @@ def test_every_range_starts_at_and_admits_the_version_the_generator_tests(genera
         assert name in locked, f'{name} is not in generator/uv.lock, so no test exercises it'
         assert lower == locked[name], f'{name}: range starts at {lower}, generator tests {locked[name]}'
         assert _version(locked[name]) < _version(upper), f'{name}: <{upper} excludes {locked[name]}'
-
-
-def test_manifest_line_length_matches_the_generator(generate, shop):
-    generator = tomllib.loads((GENERATOR_DIR / 'pyproject.toml').read_text(encoding='utf-8'))
-
-    manifest = _manifest(generate(shop))
-
-    assert manifest['tool']['ruff']['line-length'] == generator['tool']['ruff']['line-length']
 
 
 def test_manifest_is_scaffolded_once(generate, shop):

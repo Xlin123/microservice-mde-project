@@ -1,0 +1,14 @@
+{% include '_generated_header.j2' %}
+#
+# BuildKit reads this file because it sits beside the Dockerfile. Everything is
+# excluded except what the image needs, so local environments, caches and secrets
+# never enter the build context.
+*
+!pyproject.toml
+!uv.lock
+!{{ service.package }}
+!{{ service.generated_package }}
+!tests
+**/__pycache__
+**/*.pyc
+**/.env*

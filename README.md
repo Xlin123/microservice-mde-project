@@ -2,10 +2,7 @@
 
 ## Generating the Python services
 
-`generator/` turns the system IR into Python packages. The IR format is
-`documentation/generalized-system-schema.yaml`; `output/system.yaml`, produced from the
-UML model by `ant -f build.xml`, is the source of truth. It needs
-[uv](https://docs.astral.sh/uv/).
+Needs [uv](https://docs.astral.sh/uv/). Input is `output/system.yaml` (from `ant -f build.xml`).
 
 ```bash
 cd generator
@@ -13,62 +10,31 @@ uv run microservice-generator ../output/system.yaml out
 uv run pytest
 ```
 
-Each application container gets a project directory in the output directory, named
-after it in kebab-case, holding two packages named in snake_case. For
-`OrderApplication`:
+Each application becomes `out/<project>/`, e.g. `out/order-application/`:
 
-- `out/order-application/order_application_generated/`: abstractions derived from the
-  model, with no business logic. Replaced on every run; do not edit.
-- `out/order-application/order_application/`: your implementations. Files are created
-  only if missing and are never changed afterwards.
-- `out/order-application/pyproject.toml`: the project's dependencies and its ruff
-  configuration, also created only if missing. Each range starts at the version the
-  generator is tested with. Add the dependencies your implementations need.
+- `order_application_generated/`: replaced every run; don't edit.
+- `order_application/`, `pyproject.toml`, `tests/`: created once; yours.
 
-Output from the earlier flat layout (`out/order_application/` beside
-`out/order_application_generated/`) is refused; generate into a new directory and move
-your client code into the project directory.
+The generator refuses to run if `pyproject.toml` loses a dependency the generated code needs.
 
-The first run scaffolds stub implementations that answer 501, so the service runs
-straight away. Lock its dependencies once, and commit `uv.lock` with your code:
+From the project directory:
 
 ```bash
-cd out/order-application
-uv lock
-```
-
-Each database it depends on needs its URL in `<DATABASE>_URL`, e.g.
-`ORDER_DATABASE_URL` for `OrderDatabase`. Serve it from the project directory and open
-http://127.0.0.1:8000/docs:
-
-```bash
+uv lock                       # once; commit uv.lock
 export ORDER_DATABASE_URL='postgresql+psycopg://<user>:<password>@localhost:5433/orders_db'
 uv run uvicorn order_application.main:app
+uv run ruff check . && uv run ruff format --check . && uv run ty check . && uv run pytest
+docker build -f order_application_generated/Dockerfile -t order-application .
 ```
 
-Tables are not created at startup. To create them once, with the same environment:
+Stubs answer 501 until you implement them in `order_application/routers.py`. The image
+builds only if the checks pass. Tables aren't created at startup:
 
 ```bash
-uv run python -c \
-    'from order_application_generated.db import models, session; models.OrderDatabaseBase.metadata.create_all(session.order_database_engine())'
+uv run python -c 'from order_application_generated.db import models, session; models.OrderDatabaseBase.metadata.create_all(session.order_database_engine())'
 ```
 
-Check generated and hand-written code together, with the project's own pinned tools:
-
-```bash
-uv run ruff check . && uv run ruff format --check . && uv run ty check .
-```
-
-Implement a route by editing its method in
-`out/order-application/order_application/routers.py`. Rerunning
-the generator keeps your edits; if the model gains a method, startup fails naming it until
-you implement it. The PostgreSQL tests need Docker; they start a throwaway
-`postgres:17-alpine` container.
-
-Nothing is written if the IR is invalid; the error names the offending IR location and,
-where relevant, its CON-xx rule. The design is in `docs/python-generator/architecture.md`,
-acceptance criteria in `docs/python-generator/generator.feature`, and decisions in
-`docs/python-generator/decisions.md`.
+Design: `docs/python-generator/`.
 
 ## Running the EVL validation
 
