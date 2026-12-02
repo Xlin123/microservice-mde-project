@@ -129,9 +129,9 @@ public class MicroservicesValidationTest {
         Set<Integer> failures = new TreeSet<>();
         for (UnsatisfiedConstraint failure : module.execute()) {
             String message = failure.getMessage();
-            if (!message.matches("CON-\\d{2} .*")) throw new AssertionError("Missing constraint ID: " + message);
-            failures.add(Integer.parseInt(message.substring(4, 6)));
-            int id = Integer.parseInt(message.substring(4, 6));
+            if (!message.matches("(?s)\\[CON-\\d{2}\\] [^\\n]+\\n.*  Reason: .*\\n")) throw new AssertionError("Missing constraint ID: " + message);
+            failures.add(Integer.parseInt(message.substring(5, 7)));
+            int id = Integer.parseInt(message.substring(5, 7));
             if (failure.getConstraint().isCritique() != (id == 5 || id == 16))
                 throw new AssertionError("Incorrect error/warning severity: " + message);
             if (Boolean.getBoolean("evl.verbose")) System.out.println(message);

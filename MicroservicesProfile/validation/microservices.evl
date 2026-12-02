@@ -90,15 +90,25 @@ operation Any allowedDependency(target : Any) : Boolean {
     or (self.isClassOf('Service') and (target.isClassOf('Service') or target.isClassOf('Repository')))
     or (self.isClassOf('Repository') and target.isClassOf('Entity'));
 }
-// Identify the exact endpoints when a dependency uses an unsupported direction.
+// Keep diagnostics readable in Ant and the Eclipse Validation view.
+operation String validationMessage(element : NamedElement, heading : String) : String {
+  var details = '[' + self.substring(0, 6) + '] ' + heading + '\n';
+  if (element.isKindOf(Dependency)) {
+    details = details + '  From: ' + element.client.collect(e | e.dependencyLabel()).concat(', ') + '\n'
+      + '  To:   ' + element.supplier.collect(e | e.dependencyLabel()).concat(', ') + '\n';
+  }
+  else {
+    details = details + '  ' + element.eClass().name + ': ' + element.dependencyLabel() + '\n';
+  }
+  return details + '  Reason: ' + self.substring(7) + '\n';
+}
+
+// Short names identify endpoints without long UML namespace prefixes.
 operation NamedElement dependencyLabel() : String {
-  var label = self.qualifiedName;
+  var label = self.name;
   if (label.isUndefined() or label.trim().isEmpty()) { label = '<unnamed>'; }
-  var roles = self.getAppliedStereotypes().collect(s | s.name).concat(', ');
-  if (roles.isEmpty()) { roles = 'no applied stereotype'; }
-  label = label + ' [' + self.eClass().name + '; ' + roles + ']';
   if (self.isKindOf(Operation) and self.owner.isDefined()) {
-    label = label + ' owned by ' + self.owner.dependencyLabel();
+    return self.owner.dependencyLabel() + '.' + label;
   }
   return label;
 }
@@ -109,7 +119,7 @@ operation Dependency directionProblem() : String {
   for (client in self.client) {
     for (supplier in self.supplier) {
       if (not client.allowedDependency(supplier)) {
-        var expected = 'this source has no permitted dependency targets';
+        var expected = 'source has no recognized microservice role with permitted dependency targets';
         if (client.isKindOf(Operation)) {
           if ((client.isRoute() and client.isOperationOf('Router')) or client.isOperationOf('Service')) {
             expected = 'expected an operation owned by a Service or Repository';
@@ -397,18 +407,18 @@ context Class {
   constraint RouterOwnedByApplication {
     guard: self.hasRole('Router')
     check: self.ownedBy('ApplicationService')
-    message: 'CON-01 Router ' + self.name + ' must belong to an ApplicationService'
+    message: ('CON-01 Router ' + self.name + ' must belong to an ApplicationService').validationMessage(self, 'Router Owned By Application')
   }
   constraint RouterPrefixHasCorrectSlashes {
     guard: self.hasRole('Router')
     check: self.tag('prefix').isDefined() and self.tag('prefix').length() > 1
       and self.tag('prefix').startsWith('/') and not self.tag('prefix').endsWith('/')
-    message: 'CON-02 Router ' + self.name + ' needs a non-empty prefix starting with / and without a trailing /'
+    message: ('CON-02 Router ' + self.name + ' needs a non-empty prefix starting with / and without a trailing /').validationMessage(self, 'Router Prefix Has Correct Slashes')
   }
   constraint RouterOperationsAreRoutes {
     guard: self.hasRole('Router')
     check: self.ownedOperation.forAll(o | o.isRoute())
-    message: 'CON-03 Every operation of Router ' + self.name + ' must be a Route'
+    message: ('CON-03 Every operation of Router ' + self.name + ' must be a Route').validationMessage(self, 'Router Operations Are Routes')
   }
   constraint RouterRoutesHaveUniqueMethodAndPath {
     guard: self.hasRole('Router')
@@ -417,36 +427,36 @@ context Class {
       var keys = routes.collect(o | o.httpMethod() + ' ' + o.tag('path'));
       return keys.size() = keys.asSet().size();
     }
-    message: 'CON-04 Router ' + self.name + ' repeats an HTTP method/path pair'
+    message: ('CON-04 Router ' + self.name + ' repeats an HTTP method/path pair').validationMessage(self, 'Router Routes Have Unique Method And Path')
   }
   critique RouterHasRoutes {
     guard: self.hasRole('Router')
     check: self.ownedOperation.exists(o | o.isRoute())
-    message: 'CON-05 Router ' + self.name + ' has no routes'
+    message: ('CON-05 Router ' + self.name + ' has no routes').validationMessage(self, 'Router Has Routes')
   }
   constraint ServicesAndRepositoriesBelongToApplication {
     guard: self.hasRole('Service') or self.hasRole('Repository')
     check: self.ownedBy('ApplicationService')
-    message: 'CON-09 Service or Repository ' + self.name + ' must belong to an ApplicationService'
+    message: ('CON-09 Service or Repository ' + self.name + ' must belong to an ApplicationService').validationMessage(self, 'Services And Repositories Belong To Application')
   }
   constraint EntityBelongsToDatabase {
     guard: self.hasRole('Entity')
     check: self.ownedBy('DatabaseService')
-    message: 'CON-10 Entity ' + self.name + ' must belong to a DatabaseService'
+    message: ('CON-10 Entity ' + self.name + ' must belong to a DatabaseService').validationMessage(self, 'Entity Belongs To Database')
   }
   constraint EntityHasOnePrimaryKey {
     guard: self.hasRole('Entity')
     check: self.keys().size() = 1
-    message: 'CON-11 Entity ' + self.name + ' must have exactly one scalar primary-key attribute'
+    message: ('CON-11 Entity ' + self.name + ' must have exactly one scalar primary-key attribute').validationMessage(self, 'Entity Has One Primary Key')
   }
   constraint EntityScalarColumnsHaveSupportedTypes {
     guard: self.hasRole('Entity')
     check: self.scalarAttributes().forAll(a | a.type.isScalarType())
-    message: 'CON-12 Scalar columns of Entity ' + self.name + ' need supported standard UML primitive types'
+    message: ('CON-12 Scalar columns of Entity ' + self.name + ' need supported standard UML primitive types').validationMessage(self, 'Entity Scalar Columns Have Supported Types')
   }
   constraint ClassHasAtMostOneMicroserviceRole {
     check: Sequence {'Entity', 'Service', 'Repository', 'Router'}.select(r | self.hasRole(r)).size() <= 1
-    message: 'CON-20 Class ' + self.name + ' has multiple microservice roles'
+    message: ('CON-20 Class ' + self.name + ' has multiple microservice roles').validationMessage(self, 'Class Has At Most One Microservice Role')
   }
   constraint RouterUsesOneRepository {
     guard: self.hasRole('Router')
@@ -455,35 +465,35 @@ context Class {
       return repos.size() = 1 and self.ownedOperation.select(o | o.isRoute()).forAll(o |
         o.reachedRepositories() = repos);
     }
-    message: 'CON-24 Router ' + self.name + ' and every route must use exactly the same one repository'
+    message: ('CON-24 Router ' + self.name + ' and every route must use exactly the same one repository').validationMessage(self, 'Router Uses One Repository')
   }
   constraint RepositoryIsExclusiveToOneRouter {
     guard: self.hasRole('Repository')
     check: routers().select(r | r.routerScope().includes(self)).size() <= 1
-    message: 'CON-25 Repository ' + self.name + ' is shared by different routers'
+    message: ('CON-25 Repository ' + self.name + ' is shared by different routers').validationMessage(self, 'Repository Is Exclusive To One Router')
   }
   constraint ServiceIsExclusiveToOneRouter {
     guard: self.hasRole('Service')
     check: routers().select(r | r.routerScope().includes(self)).size() <= 1
-    message: 'CON-26 Service ' + self.name + ' is shared by different routers'
+    message: ('CON-26 Service ' + self.name + ' is shared by different routers').validationMessage(self, 'Service Is Exclusive To One Router')
   }
   constraint RouterScopeStaysWithinApplication {
     guard: self.hasRole('Router')
     check: self.ownedBy('ApplicationService') and self.routerScope().forAll(c |
       c.ownedBy('ApplicationService') and c.owner = self.owner)
-    message: 'CON-27 Router ' + self.name + ' has services or repositories outside its application'
+    message: ('CON-27 Router ' + self.name + ' has services or repositories outside its application').validationMessage(self, 'Router Scope Stays Within Application')
   }
   constraint RepositoryApplicationDependsOnEntityDatabase {
     guard: self.hasRole('Repository')
     check: dependencies().select(d | d.client.includes(self)).forAll(d |
       d.supplier.select(s | s.isClassOf('Entity')).forAll(e |
         self.ownedBy('ApplicationService') and e.ownedBy('DatabaseService') and self.owner.dependsOn(e.owner)))
-    message: 'CON-28 Repository ' + self.name + ' accesses an entity whose database is not a dependency of its application'
+    message: ('CON-28 Repository ' + self.name + ' accesses an entity whose database is not a dependency of its application').validationMessage(self, 'Repository Application Depends On Entity Database')
   }
   constraint RouterPrefixIsStatic {
     guard: self.hasRole('Router')
     check: self.tag('prefix').isDefined() and not self.tag('prefix').contains('{') and not self.tag('prefix').contains('}')
-    message: 'CON-34 Router ' + self.name + ' prefix must contain only fixed path segments'
+    message: ('CON-34 Router ' + self.name + ' prefix must contain only fixed path segments').validationMessage(self, 'Router Prefix Is Static')
   }
 }
 
@@ -492,40 +502,40 @@ context Operation {
   constraint RouteBelongsToRouter {
     guard: self.isRoute()
     check: self.isOperationOf('Router')
-    message: 'CON-06 Route ' + self.name + ' must belong to a Router'
+    message: ('CON-06 Route ' + self.name + ' must belong to a Router').validationMessage(self, 'Route Belongs To Router')
   }
   constraint RouteHasMethodAndPathExtension {
     guard: self.isRoute()
     check: self.validMethodAndPath()
-    message: 'CON-07 Route ' + self.name + ' needs a supported HTTP method and / or a slash-prefixed path without a trailing /'
+    message: ('CON-07 Route ' + self.name + ' needs a supported HTTP method and / or a slash-prefixed path without a trailing /').validationMessage(self, 'Route Has Method And Path Extension')
   }
   constraint RoutePlaceholdersHaveExactlyOneInput {
     guard: self.isRoute()
     check: self.tag('path').pathParameters().forAll(n |
       self.ownedParameter.select(p | p.direction.name = 'in' and p.name = n).size() = 1)
-    message: 'CON-08 Route ' + self.name + ' needs exactly one matching input for each path placeholder'
+    message: ('CON-08 Route ' + self.name + ' needs exactly one matching input for each path placeholder').validationMessage(self, 'Route Placeholders Have Exactly One Input')
   }
   constraint RouteCallChainUsesOneRepository {
     guard: self.isRoute()
     check: self.reachedRepositories().size() = 1
-    message: 'CON-21 Route ' + self.name + ' must reach methods on exactly one repository through its complete call chain'
+    message: ('CON-21 Route ' + self.name + ' must reach methods on exactly one repository through its complete call chain').validationMessage(self, 'Route Call Chain Uses One Repository')
   }
   constraint RoutePlaceholdersAreWholeNamedSegments {
     guard: self.isRoute()
     check: self.tag('path').validPlaceholders()
-    message: 'CON-36 Route ' + self.name + ' has malformed, embedded or converter-style placeholders'
+    message: ('CON-36 Route ' + self.name + ' has malformed, embedded or converter-style placeholders').validationMessage(self, 'Route Placeholders Are Whole Named Segments')
   }
   constraint RoutePlaceholderNamesAreUnique {
     guard: self.isRoute()
     check: self.tag('path').uniquePlaceholders()
-    message: 'CON-37 Route ' + self.name + ' repeats a path placeholder name'
+    message: ('CON-37 Route ' + self.name + ' repeats a path placeholder name').validationMessage(self, 'Route Placeholder Names Are Unique')
   }
   constraint RoutePathInputsAreRequiredScalars {
     guard: self.isRoute()
     check: self.tag('path').pathParameters().forAll(n |
       self.ownedParameter.select(p | p.direction.name = 'in' and p.name = n).forAll(p |
         p.isMultiplicity(1, 1) and p.type.isScalarType() and p.defaultValue.isUndefined()))
-    message: 'CON-38 Route ' + self.name + ' path inputs must be required scalar values without defaults'
+    message: ('CON-38 Route ' + self.name + ' path inputs must be required scalar values without defaults').validationMessage(self, 'Route Path Inputs Are Required Scalars')
   }
   constraint FullRouteUrlIsValid {
     guard: self.isRoute()
@@ -537,12 +547,12 @@ context Operation {
       var full = prefix + path;
       return full.pathContent() and full.validPlaceholders() and full.uniquePlaceholders();
     }
-    message: 'CON-39 Route ' + self.name + ' needs a valid full URL formed by exact prefix-plus-path concatenation'
+    message: ('CON-39 Route ' + self.name + ' needs a valid full URL formed by exact prefix-plus-path concatenation').validationMessage(self, 'Full Route Url Is Valid')
   }
   constraint MethodHasAtMostOneReturnParameter {
     guard: self.isMethod()
     check: self.ownedParameter.select(p | p.direction.name = 'return').size() <= 1
-    message: 'CON-51 Method ' + self.name + ' has more than one return parameter'
+    message: ('CON-51 Method ' + self.name + ' has more than one return parameter').validationMessage(self, 'Method Has At Most One Return Parameter')
   }
 }
 
@@ -552,24 +562,24 @@ context Component {
     guard: self.hasRole('ContainerizedService')
     check: Sequence {self.tag('hostPort'), self.tag('containerPort')}.forAll(p |
       p.isDefined() and p >= 1 and p <= 65535)
-    message: 'CON-13 Container ' + self.name + ' ports must be in 1..65535'
+    message: ('CON-13 Container ' + self.name + ' ports must be in 1..65535').validationMessage(self, 'Container Ports Are In Range')
   }
   constraint ContainersUseDifferentHostPorts {
     guard: self.hasRole('ContainerizedService')
     check: Component.all.select(c | c.isApplicationElement() and c.hasRole('ContainerizedService') and c <> self)
       .forAll(c | c.tag('hostPort') <> self.tag('hostPort'))
-    message: 'CON-14 Container ' + self.name + ' shares its host port with another container'
+    message: ('CON-14 Container ' + self.name + ' shares its host port with another container').validationMessage(self, 'Containers Use Different Host Ports')
   }
   constraint DatabaseHasNameAndVolume {
     guard: self.hasRole('DatabaseService')
     check: self.tag('databaseName').isDefined() and self.tag('databaseName').trim().length() > 0
       and self.tag('databaseVolume').isDefined() and self.tag('databaseVolume').trim().length() > 0
-    message: 'CON-15 Database ' + self.name + ' needs a database name and volume'
+    message: ('CON-15 Database ' + self.name + ' needs a database name and volume').validationMessage(self, 'Database Has Name And Volume')
   }
   critique ApplicationDependsOnDatabase {
     guard: self.hasRole('ApplicationService')
     check: dependencies().exists(d | d.client.includes(self) and d.supplier.exists(s | s.hasRole('DatabaseService')))
-    message: 'CON-16 Application ' + self.name + ' has no database dependency'
+    message: ('CON-16 Application ' + self.name + ' has no database dependency').validationMessage(self, 'Application Depends On Database')
   }
   constraint ApplicationRoutesHaveUniqueFullPatterns {
     guard: self.hasRole('ApplicationService')
@@ -581,11 +591,11 @@ context Component {
       }
       return keys.size() = keys.asSet().size();
     }
-    message: 'CON-29 Application ' + self.name + ' repeats an HTTP method and full URL pattern across its routes'
+    message: ('CON-29 Application ' + self.name + ' repeats an HTTP method and full URL pattern across its routes').validationMessage(self, 'Application Routes Have Unique Full Patterns')
   }
   constraint ContainerHasAtMostOneApplicationOrDatabaseRole {
     check: not (self.hasRole('ApplicationService') and self.hasRole('DatabaseService'))
-    message: 'CON-33 Component ' + self.name + ' cannot be both an application and a database'
+    message: ('CON-33 Component ' + self.name + ' cannot be both an application and a database').validationMessage(self, 'Container Has At Most One Application Or Database Role')
   }
 }
 
@@ -594,7 +604,7 @@ context Dependency {
   constraint DependencyConnectsPermittedTypes {
     check: not self.client.isEmpty() and not self.supplier.isEmpty()
       and self.client.forAll(c | self.supplier.forAll(s | c.allowedDependency(s)))
-    message: 'CON-17 Dependency ' + self.dependencyLabel() + ': ' + self.directionProblem()
+    message: ('CON-17 ' + self.directionProblem()).validationMessage(self, 'Invalid dependency')
   }
   constraint ClassDependenciesHaveMatchingMethodCalls {
     guard: self.client.exists(c | c.isClassOf('Router') or c.isClassOf('Service'))
@@ -603,26 +613,26 @@ context Dependency {
       d.client.exists(o | o.isKindOf(Operation) and o.owner = c
         and d.supplier.exists(target | target.isKindOf(Operation) and target.owner = s
           and o.allowedMethodCall(target))))))
-    message: 'CON-22 Router or Service dependency ' + self.name + ' has no matching method dependency'
+    message: ('CON-22 Router or Service dependency ' + self.name + ' has no matching method dependency').validationMessage(self, 'Class Dependencies Have Matching Method Calls')
   }
   constraint MethodCallsHaveMatchingClassDependencies {
     guard: self.client.exists(c | c.isKindOf(Operation)) and self.supplier.exists(s | s.isKindOf(Operation))
     check: self.client.forAll(c | self.supplier.forAll(s | c.owner.isDefined() and s.owner.isDefined()
       and (c.owner = s.owner or c.owner.dependsOn(s.owner))))
-    message: 'CON-23 Method dependency ' + self.dependencyLabel() + ': ' + self.classDependencyProblem()
+    message: ('CON-23 ' + self.classDependencyProblem()).validationMessage(self, 'Missing class dependency')
   }
   constraint DeclaredUsageConnectsOneCallerToOneMethod {
     guard: self.client.exists(c | c.isKindOf(Operation)) or self.supplier.exists(s | s.isKindOf(Operation))
     check: self.client.size() = 1 and self.supplier.size() = 1
       and self.client.forAll(c | self.supplier.forAll(s | c.allowedMethodCall(s)))
-    message: 'CON-54 Each method dependency must connect one route or service method to one service or repository method'
+    message: ('CON-54 Each method dependency must connect one route or service method to one service or repository method').validationMessage(self, 'Declared Usage Connects One Caller To One Method')
   }
   constraint CalledMethodsResolveToValidOwnedOperations {
     guard: self.client.exists(c | c.isKindOf(Operation)) or self.supplier.exists(s | s.isKindOf(Operation))
     check: not self.supplier.isEmpty() and self.supplier.forAll(s |
       s.isDefined() and not s.eIsProxy() and (s.isOperationOf('Service') or s.isOperationOf('Repository'))
       and s.validSignature())
-    message: 'CON-55 A called method must resolve to an owned service or repository operation with a valid signature'
+    message: ('CON-55 A called method must resolve to an owned service or repository operation with a valid signature').validationMessage(self, 'Called Methods Resolve To Valid Owned Operations')
   }
 }
 
@@ -630,17 +640,17 @@ context NamedElement {
   guard: self.isApplicationElement() and self.needsName()
   constraint ModeledElementsHaveNames {
     check: self.name.cleanName()
-    message: 'CON-30 Modeled ' + self.eClass().name + ' needs a non-empty name without surrounding whitespace'
+    message: ('CON-30 Modeled ' + self.eClass().name + ' needs a non-empty name without surrounding whitespace').validationMessage(self, 'Modeled Elements Have Names')
   }
   constraint NamesAreUniqueWithinTheirScopes {
     guard: self.name.isDefined()
     check: self.namingPeers().excluding(self).forAll(e | e.name.isUndefined() or e.nameKey() <> self.nameKey())
-    message: 'CON-31 Name ' + self.name + ' is duplicated in its naming scope'
+    message: ('CON-31 Name ' + self.name + ' is duplicated in its naming scope').validationMessage(self, 'Names Are Unique Within Their Scopes')
   }
   constraint PythonNamesAreValidIdentifiers {
     guard: not self.isKindOf(Component)
     check: self.name.pythonIdentifier()
-    message: 'CON-32 Name ' + self.name + ' is not a valid Python identifier or is a reserved keyword'
+    message: ('CON-32 Name ' + self.name + ' is not a valid Python identifier or is a reserved keyword').validationMessage(self, 'Python Names Are Valid Identifiers')
   }
 }
 
@@ -650,7 +660,7 @@ context Element {
   constraint PrefixAndPathContainOnlyPathContent {
     check: (not self.hasRole('Router') or self.tag('prefix').pathContent())
       and (not self.isRoute() or self.tag('path').pathContent())
-    message: 'CON-35 Router prefix or route path contains whitespace, invalid separators or non-path content'
+    message: ('CON-35 Router prefix or route path contains whitespace, invalid separators or non-path content').validationMessage(self, 'Prefix And Path Contain Only Path Content')
   }
 }
 
@@ -658,21 +668,21 @@ context Association {
   guard: self.isApplicationElement()
   constraint EntityAssociationHasTwoEntityEnds {
     check: self.validEnds()
-    message: 'CON-18 Association ' + self.name + ' must have exactly two distinct Entity-typed ends'
+    message: ('CON-18 Association ' + self.name + ' must have exactly two distinct Entity-typed ends').validationMessage(self, 'Entity Association Has Two Entity Ends')
   }
   constraint AssociationMultiplicitiesIdentifyOneForeignKeyLocation {
     check: self.referenceEnd().isDefined()
-    message: 'CON-19 Association ' + self.name + ' must pair 1..1 or 0..1 with 0..*'
+    message: ('CON-19 Association ' + self.name + ' must pair 1..1 or 0..1 with 0..*').validationMessage(self, 'Association Multiplicities Identify One Foreign Key Location')
   }
   constraint AssociationPropertiesHaveConsistentMembershipAndOwnership {
     check: self.validEnds() and self.memberEnd.forAll(e | e.association = self
       and (e.owner = self or e.owner = self.memberEnd.excluding(e).first().type))
-    message: 'CON-42 Association ' + self.name + ' has an end with inconsistent membership or ownership'
+    message: ('CON-42 Association ' + self.name + ' has an end with inconsistent membership or ownership').validationMessage(self, 'Association Properties Have Consistent Membership And Ownership')
   }
   constraint AssociatedEntitiesShareOneDatabase {
     check: self.validEnds() and self.memberEnd.forAll(e | e.type.ownedBy('DatabaseService'))
       and self.memberEnd.collect(e | e.type.owner).asSet().size() = 1
-    message: 'CON-43 Association ' + self.name + ' must connect entities in the same database container'
+    message: ('CON-43 Association ' + self.name + ' must connect entities in the same database container').validationMessage(self, 'Invalid database association')
   }
   constraint AssociationRoleNamesAreUsableAndUnique {
     check {
@@ -691,12 +701,12 @@ context Association {
       }
       return true;
     }
-    message: 'CON-44 Association ' + self.name + ' has invalid, duplicate or conflicting role names'
+    message: ('CON-44 Association ' + self.name + ' has invalid, duplicate or conflicting role names').validationMessage(self, 'Association Role Names Are Usable And Unique')
   }
   constraint EntityReferenceResolvesToOneMappedKey {
     guard: self.referenceEnd().isDefined()
     check: self.referenceEnd().type.hasValidKey()
-    message: 'CON-47 Association ' + self.name + ' references an entity without exactly one valid mapped primary key'
+    message: ('CON-47 Association ' + self.name + ' references an entity without exactly one valid mapped primary key').validationMessage(self, 'Entity Reference Resolves To One Mapped Key')
   }
 }
 
@@ -713,7 +723,7 @@ context Class {
       }
       return names.size() = names.asSet().size();
     }
-    message: 'CON-45 Entity ' + self.name + ' has colliding scalar or generated foreign-key column names'
+    message: ('CON-45 Entity ' + self.name + ' has colliding scalar or generated foreign-key column names').validationMessage(self, 'Generated Foreign Key Names Do Not Collide')
   }
 }
 
@@ -722,22 +732,22 @@ context Property {
   constraint PrimaryKeyIsRequiredAndScalar {
     guard: self.isID and (self.owner.isClassOf('Entity') or self.association.isDefined())
     check: self.owner.isClassOf('Entity') and self.association.isUndefined() and self.isMultiplicity(1, 1)
-    message: 'CON-40 Identifying property ' + self.name + ' must be an entity-owned scalar attribute at 1..1'
+    message: ('CON-40 Identifying property ' + self.name + ' must be an entity-owned scalar attribute at 1..1').validationMessage(self, 'Primary Key Is Required And Scalar')
   }
   constraint PrimaryKeyTypeIsIntegerOrString {
     guard: self.isID and self.owner.isClassOf('Entity') and self.association.isUndefined()
     check: self.type.isKeyType()
-    message: 'CON-41 Primary-key attribute ' + self.name + ' must use standard UML Integer or String'
+    message: ('CON-41 Primary-key attribute ' + self.name + ' must use standard UML Integer or String').validationMessage(self, 'Primary Key Type Is Integer Or String')
   }
   constraint EntityReferencesHaveExplicitAssociations {
     guard: self.owner.isClassOf('Entity') and self.type.isClassOf('Entity')
     check: self.association.isDefined() and self.association.memberEnd.includes(self)
-    message: 'CON-46 Entity reference ' + self.name + ' must participate in an explicit association'
+    message: ('CON-46 Entity reference ' + self.name + ' must participate in an explicit association').validationMessage(self, 'Entity References Have Explicit Associations')
   }
   constraint ScalarEntityAttributesAreSingleValued {
     guard: self.owner.isClassOf('Entity') and self.association.isUndefined()
     check: self.isScalarMultiplicity()
-    message: 'CON-48 Scalar entity attribute ' + self.name + ' must have multiplicity 1..1 or 0..1'
+    message: ('CON-48 Scalar entity attribute ' + self.name + ' must have multiplicity 1..1 or 0..1').validationMessage(self, 'Scalar Entity Attributes Are Single Valued')
   }
 }
 
@@ -745,28 +755,39 @@ context Parameter {
   guard: self.isApplicationElement() and self.owner.isMethod()
   constraint MethodParametersHaveSupportedTypes {
     check: self.validParameterType()
-    message: 'CON-49 Method parameter ' + self.name + ' must reference a supported primitive or Entity type'
+    message: ('CON-49 Method parameter ' + self.name + ' must reference a supported primitive or Entity type').validationMessage(self, 'Method Parameters Have Supported Types')
   }
   constraint MethodParametersUseInputOrReturnDirections {
     check: self.validDirection()
-    message: 'CON-50 Method parameter ' + self.name + ' must have direction in or return'
+    message: ('CON-50 Method parameter ' + self.name + ' must have direction in or return').validationMessage(self, 'Method Parameters Use Input Or Return Directions')
   }
   constraint MethodParametersHaveSupportedMultiplicities {
     check: self.validParameterMultiplicity()
-    message: 'CON-52 Method parameter ' + self.name + ' has an unsupported multiplicity'
+    message: ('CON-52 Method parameter ' + self.name + ' has an unsupported multiplicity').validationMessage(self, 'Method Parameters Have Supported Multiplicities')
   }
   constraint MethodParametersHaveNoDefaults {
     check: self.validDefault()
-    message: 'CON-53 Method parameter ' + self.name + ' has a default value; defaults are not supported'
+    message: ('CON-53 Method parameter ' + self.name + ' has a default value; defaults are not supported').validationMessage(self, 'Method Parameters Have No Defaults')
   }
 }
 
-// The Validation view lists failures; report a clean run in the Console.
+// Summarize validation results without changing error/warning handling.
 post ValidationSummary {
-  // Copy through Collection.addAll to avoid reflective calls on JDK-internal views.
   var failures = new Sequence;
   failures.addAll(System.getContext().getUnsatisfiedConstraints());
+  var errors = failures.select(f | not f.getConstraint().isCritique()).size();
+  var warnings = failures.size() - errors;
   if (failures.isEmpty()) {
     'Validation succeeded: no errors or warnings.'.println();
+  }
+  else {
+    var status = 'Validation completed';
+    if (errors > 0) { status = 'Validation failed'; }
+    var errorLabel = ' errors';
+    var warningLabel = ' warnings';
+    if (errors = 1) { errorLabel = ' error'; }
+    if (warnings = 1) { warningLabel = ' warning'; }
+    (status + ': ' + errors + errorLabel + ', ' + warnings + warningLabel + '.\n').println();
+    if (errors > 0) { 'Build stopped before YAML generation.\n'.println(); }
   }
 }

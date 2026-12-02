@@ -468,7 +468,7 @@ is an operation on a `«Repository»` class.
 ### 5.1 EVL Implementation
 
 The canonical rules live in [`validation/microservices.evl`](../validation/microservices.evl).
-All 55 constraints are implemented; each message starts with its `CON-xx` id.
+All 55 constraints are implemented; each message starts with its `[CON-xx]` id and lists the affected element and reason on separate lines.
 CON-05 and CON-16 are critiques (warnings); all other checks report errors.
 The validator recognizes inherited stereotypes and canonical UML primitive types,
 excludes profile definitions and library elements, and traverses both class scopes

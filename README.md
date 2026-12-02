@@ -45,7 +45,8 @@ Design: `docs/python-generator/`.
 
 The canonical rules in `validation/microservices.evl` implement CON-01 through
 CON-55 in Section 5 of `documentation/mappings.md`. Each message starts with its
-`CON-xx` id. CON-05 and CON-16 are warnings; all other rules report errors.
+`[CON-xx]` id, followed by the affected element and a reason on separate lines.
+The console also reports the total errors and warnings. CON-05 and CON-16 are warnings; all other rules report errors.
 
 Prerequisites: Eclipse with Papyrus and Epsilon installed (Help, Install New Software,
 `https://download.eclipse.org/epsilon/updates/`, pick "Epsilon Core" and "Epsilon EMF

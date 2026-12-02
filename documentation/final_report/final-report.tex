@@ -4,6 +4,7 @@
 
 \usepackage{listings}
 \usepackage{longtable}
+\usepackage{graphicx}
 
 \settopmatter{printacmref=false}
 
@@ -45,10 +46,31 @@
 
 \section{Approach and Implementation}\label{sec:approach}
 
+\subsection{Model-Driven Pipeline Overview}
+
+\subsection{UML Profile and Microservice Mappings}
+
+\subsection{Model Validation with EVL}
+
+\subsection{UML-to-YAML Transformation and Traceability}
+
+\subsection{Python Code Generation}
+
+\subsection{Developer Implementations and Regeneration}
+
+\subsection{Apache Ant Build Automation and Container Deployment}
+
 \section{Evaluation}\label{sec:evaluation}
 \subsection{Evaluation Setup}
-\subsection{Validation and Test Pipeline}
+Evaluation was conducted by testing the full automation build with one valid and one invalid model.
+The valid model is the sample OrderMicroServiceDemo model referenced in section 1.2. 
+The invalid model, booking service represents a system that graphically could represent a service but fails validity in the pipeline.
+
 \subsection{End-to-End Pipeline Evaluation}
+Each of the two models was input into the same Apache Ant build configuration. The invalid pipeline showcased 8 errors shown in Appendix A.
+The valid model was able to successfully generate application code scaffolding based on the input OrderMicroServiceDemo model. 
+The build run passed the EVL stage, successfully generated YAML and traceability artifacts and proceeded to generate application code. 
+
 \subsection{Results and Evaluation Limitations}
 
 \section{Limitations and Future Work}\label{sec:limitations}
@@ -78,12 +100,31 @@ The current mappings do not support communication between application services.
 Multiple microservices can be represented, but interactions through HTTP calls or asynchronous messaging cannot be explicitly modeled.
 Future work could extend the profile to describe these interactions and generate the corresponding communication code.
 
-
 \section{Conclusion}\label{sec:conclusion}
+This project provided valuable perspectives into the extensibility of modelling tools and how this can be applied to the field of microservice development.
+This paper showed that using UML Profiles, EVL validation, EGL transformations, and a custom code generator yielded a fully automated pipeline for generating executable microservices in FastAPI.
+A main lesson learned was the complexity of balancing usability for modelers and having deterministic transformations. 
+Project scope limited the permitted design patterns, which allowed us to quickly prototype the design at the sacrifice of applicability.
+Our approach shows that MDE based development of microservices can be automated and is feasible within a small scope of design patterns.
+Future work for this topic will be extending profiles and constraints to allow more flexibility to modellers, and also allowing integration of behavioural models into the workflow to be able to generate dynamic code.
+
+
 
 \section*{References}
 
 \appendix
 \section{Appendix}\label{sec:appendix}
+
+\subsection{Booking Model Validation Results}
+Figure~\ref{fig:booking-validation-results} shows the Ant build output for the
+booking model. Validation reports eight errors and stops before YAML generation.
+
+\begin{figure*}[p]
+    \centering
+    \includegraphics[width=\textwidth,height=0.88\textheight,keepaspectratio]{../../image_assets/booking-validation-results.png}
+    \caption{Ant build output for the booking model, reporting eight validation errors and no warnings.}
+    \Description{Console output listing failed EVL constraints for the booking model, followed by the validation summary and build failure.}
+    \label{fig:booking-validation-results}
+\end{figure*}
 
 \end{document}

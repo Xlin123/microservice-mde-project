@@ -28,7 +28,7 @@ def main():
     root = Path(__file__).resolve().parent.parent
     declared = re.findall(r'^\| (CON-\d+) \|',
                           (root / 'documentation/mappings.md').read_text(), re.MULTILINE)
-    implemented = re.findall(r"message: '(CON-\d+)",
+    implemented = re.findall(r"message: \('(CON-\d+)",
                              (root / 'validation/microservices.evl').read_text())
     if len(implemented) != len(set(implemented)) or set(declared) != set(implemented):
         parser.error('EVL constraint IDs must match the mappings exactly, with no duplicates')
