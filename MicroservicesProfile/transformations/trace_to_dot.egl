@@ -1,0 +1,63 @@
+digraph TransformationTrace {
+
+    rankdir=LR;
+    graph [fontname="Helvetica"];
+    node [shape=box, fontname="Helvetica", style=filled];
+    edge [color="#64748b"];
+
+    subgraph cluster_source {
+        label="Source UML Model";
+        color="#94a3b8";
+
+[% for (link in links) { %]
+        [%=('src:' + link.get('sourceURI') + '#' + link.get('sourceID')).dot()%] [
+            label=[%=(link.get('sourceType') + ': ' + link.get('sourceName')).dot()%],
+            fillcolor="#dbeafe"
+        ];
+[% } %]
+    }
+
+    subgraph cluster_target {
+        label="Generated YAML";
+        color="#94a3b8";
+
+[% for (link in links) { %]
+        [%=('tgt:' + link.get('target')).dot()%] [
+            label=[%=link.get('target').dot()%],
+            fillcolor="#dcfce7"
+        ];
+[% } %]
+    }
+
+[% for (link in links) { %]
+    [%=('src:' + link.get('sourceURI') + '#' + link.get('sourceID')).dot()%] ->
+    [%=('tgt:' + link.get('target')).dot()%];
+[% } %]
+
+}
+[%
+operation String dot() : String {
+    var escaped = '';
+
+    if (not self.isEmpty()) {
+        for (i in 0.to(self.length() - 1)) {
+            var character = self.substring(i, i + 1);
+
+            if (character = '\\') {
+                escaped = escaped + '\\\\';
+            }
+            else if (character = '"') {
+                escaped = escaped + '\\"';
+            }
+            else if (character = '\n' or character = '\r') {
+                escaped = escaped + '\\n';
+            }
+            else {
+                escaped = escaped + character;
+            }
+        }
+    }
+
+    return '"' + escaped + '"';
+}
+%]

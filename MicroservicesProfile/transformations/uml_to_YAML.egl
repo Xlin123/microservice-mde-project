@@ -15,6 +15,9 @@ var classes = elements.select(e | e.isKindOf(Class) and
 var modelDependencies = elements.select(e | e.isKindOf(Dependency));
 var associations = elements.select(e | e.isKindOf(Association))
   .asSequence().sortBy(e | e.yamlId());
+var traceLinks = new Sequence;
+
+root.recordTrace('model.name', traceLinks);
 %]
 version: "1.0"
 
@@ -25,7 +28,12 @@ model:
 containers: {}
 [% } else { %]
 containers:
-[% for (container in containers) { %]
+[% for (container in containers) {
+    container.recordTrace(
+        'containers.' + container.yamlId(),
+        traceLinks
+    );
+%]
   [%=container.yamlId().yaml()%]:
     kind: [%=container.yamlKind()%]
     ports:
@@ -42,7 +50,12 @@ containers:
 classes: {}
 [% } else { %]
 classes:
-[% for (cls in classes) { %]
+[% for (cls in classes) {
+    cls.recordTrace(
+        'classes.' + cls.yamlId(),
+        traceLinks
+    );
+%]
   [%=cls.yamlId().yaml()%]:
     kind: [%=cls.yamlKind()%]
     container: [%=cls.owner.yamlId().yaml()%]
@@ -54,7 +67,13 @@ classes:
      var attributes = cls.ownedAttribute.select(a | a.association.isUndefined());
 %]
     attributes:
-[% for (attribute in attributes) { %]
+[% for (attribute in attributes) {
+    attribute.recordTrace(
+        'classes.' + cls.yamlId() +
+        '.attributes.' + attribute.name.namespacePart(),
+        traceLinks
+    );
+%]
       [%=attribute.name.yaml()%]:
         type: [%=attribute.type.yamlType().yaml()%]
         multiplicity: [%=attribute.yamlMultiplicity().yaml()%]
@@ -67,6 +86,12 @@ classes:
 [% for (association in entityAssociations) {
      var reference = association.referenceEnd();
      var inverse = association.collectionEnd();
+
+     association.recordTrace(
+         'classes.' + cls.yamlId() +
+         '.associations.' + reference.name.namespacePart(),
+         traceLinks
+     );
 %]
       [%=reference.name.yaml()%]:
         role: [%=reference.name.yaml()%]
@@ -81,6 +106,12 @@ classes:
     methods:
 [% for (method in cls.ownedOperation) {
      var calls = method.targets();
+
+     method.recordTrace(
+         'classes.' + cls.yamlId() +
+         '.methods.' + method.name.namespacePart(),
+         traceLinks
+     );
 %]
       [%=method.name.yaml()%]:[% if (calls.isEmpty() and method.ownedParameter.isEmpty() and not method.hasRole('Route')) { %] {}[% } %][%='\n'%]
 [% if (not calls.isEmpty()) { %]
@@ -96,7 +127,14 @@ classes:
      if (not parameters.isEmpty()) {
 %]
         parameters:
-[% for (parameter in parameters) { %]
+[% for (parameter in parameters) {
+    parameter.recordTrace(
+        'classes.' + cls.yamlId() +
+        '.methods.' + method.name.namespacePart() +
+        '.parameters.' + parameter.name.namespacePart(),
+        traceLinks
+    );
+%]
           [%=parameter.name.yaml()%]:
             type: [%=parameter.type.yamlType().yaml()%]
             multiplicity: [%=parameter.yamlMultiplicity().yaml()%]
@@ -115,12 +153,22 @@ classes:
 [% } } } } }
    var result = method.ownedParameter.selectOne(p | p.direction.name = 'return');
    if (result.isDefined()) {
+        result.recordTrace(
+        'classes.' + cls.yamlId() +
+        '.methods.' + method.name.namespacePart() +
+        '.returns',
+        traceLinks
+        );
 %]
         returns:
           type: [%=result.type.yamlType().yaml()%]
           multiplicity: [%=result.yamlMultiplicity().yaml()%]
 [% } } } } } %]
 [%
+var traceTemplate = TemplateFactory.load(traceTemplatePath);
+
+traceTemplate.populate('links', traceLinks);
+traceTemplate.generate(traceFile);
 @cached
 operation Element hasRole(name : String) : Boolean {
   return self.getAppliedStereotypes().exists(s |
@@ -230,4 +278,22 @@ operation Association referenceEnd() : Property {
 operation Association collectionEnd() : Property {
   return self.memberEnd.selectOne(e | e.upper = -1);
 }
+
+operation Element recordTrace(target : String, links : Sequence) {
+    var link = new Map;
+
+    link.put('sourceType', self.eClass().name);
+    link.put('sourceName', self.name);
+    link.put('sourceURI', self.eResource().getURI().toString());
+    link.put('sourceID', self.eResource().getURIFragment(self));
+    link.put('target', target);
+
+    links.add(link);
+}
+%]
+
+[%
+var traceTemplate = TemplateFactory.load('trace_to_dot.egl');
+traceTemplate.populate('links', traceLinks);
+traceTemplate.generate(traceFile);
 %]
