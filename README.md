@@ -1,5 +1,32 @@
 # microservice-mde-project
 
+## Running everything
+
+Needs Papyrus 7.1 (with Epsilon), a JDK, Ant, uv and Docker. `make help` lists the targets.
+
+```bash
+make all         # model check, model -> IR, negative case, generate, generator tests, lint
+make test-validation   # the 110-case EVL rule test suite (~4 min), not part of all
+make demo        # run example/ in Docker and call its API (200, 404, 501)
+make demo-down
+```
+
+If Papyrus is elsewhere, pass `PAPYRUS_PLUGINS=/path/to/Papyrus/plugins`. Each step prints one
+line; full output is in `.build/logs/`, and a failing step prints its log. `VERBOSE=1` streams
+everything.
+
+## Checking a saved model
+
+Before validating or transforming a model, check that Papyrus saved its profile data intact:
+
+```bash
+python3 tools/model-check/check_model.py MicroServiceModels/MicroServiceModels.uml
+```
+
+This needs only the EMF and UML2 jars bundled with Papyrus, not Epsilon. See
+`docs/model-serialization/serialization.md` for which files must be loaded together and how
+to hand a model to the transformation pipeline.
+
 ## Generating the Python services
 
 Needs [uv](https://docs.astral.sh/uv/). Input is `output/system.yaml` (from `ant -f build.xml`).
