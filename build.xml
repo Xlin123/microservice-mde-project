@@ -20,6 +20,10 @@
     <property name="output.file"
               location="output/system.yaml"/>
 
+    <!-- Python generator project, and where it writes the generated services -->
+    <property name="generator.dir" location="generator"/>
+    <property name="code.dir" location="example"/>
+
     <property name="fail.on.warnings" value="true"/>
     <property name="runtime.dir" location=".build/epsilon"/>
 
@@ -173,7 +177,25 @@
 
     </target>
 
-    <!-- Default build -->
-    <target name="build" depends="generate-yaml"/>
+    <!-- Generate the Python services from the YAML (needs uv on PATH) -->
+    <target name="generate-code" depends="generate-yaml">
+
+        <echo message="Generating Python services into ${code.dir}..."/>
+
+        <exec executable="uv" failonerror="true">
+            <arg value="run"/>
+            <arg value="--project"/>
+            <arg value="${generator.dir}"/>
+            <arg value="microservice-generator"/>
+            <arg value="${output.file}"/>
+            <arg value="${code.dir}"/>
+        </exec>
+
+        <echo message="Code output: ${code.dir}"/>
+
+    </target>
+
+    <!-- Default build: validate, write the YAML, generate the services -->
+    <target name="build" depends="generate-code"/>
 
 </project>
