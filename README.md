@@ -7,7 +7,8 @@ Needs Papyrus 7.1 (with Epsilon), a JDK, Ant, uv and Docker. `make help` lists t
 ```bash
 make all         # model check, model -> IR, negative case, generate, generator tests, lint
 make test-validation   # the 110-case EVL rule test suite (~4 min), not part of all
-make demo        # run example/ in Docker and call its API (200, 404, 501)
+make demo        # generate example/ as a skeleton, run it in Docker, call its API, open /docs
+make example-reset   # back to the skeleton after pasting the route from example/README.md
 make demo-down
 ```
 

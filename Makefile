@@ -4,7 +4,8 @@
 # Models used:
 #   MODEL      the good model (order demo). Checked, validated by EVL, turned into the IR.
 #   BAD_MODEL  a model that breaks the rules (booking). EVL must reject it.
-#   example/   only the hand-written code is committed; `make generate` adds the rest from the IR.
+#   example/   `make generate` writes the app from the IR as a skeleton of stubs; the route to
+#              paste in for the demo is in example/README.md.
 # Override paths with e.g. `make all PAPYRUS_PLUGINS=/path/to/plugins`.
 # Each step prints one line; full output is in .build/logs/. `VERBOSE=1` streams it instead.
 
@@ -14,6 +15,10 @@ BAD_MODEL       ?= MicroServiceModels/MicroServiceModels.uml
 IR              := output/system.yaml
 # The generator replaces these whole every run and never touches the hand-written package.
 GENERATED_CODE  := example/order-application/order_application_generated example/compose.yaml
+# Created once as stubs and never overwritten, so code pasted in for the demo survives.
+CLIENT_CODE     := example/order-application/order_application
+# Present only while CustomerRouter.get_customer is still the generated stub.
+STUB_MARKER     := raise NotImplementedOperation('CustomerRouter.get_customer')
 NEGATIVE_IR     := .build/negative/system.yaml
 EXAMPLE         := example
 COMPOSE         := docker compose -f $(EXAMPLE)/compose.yaml
@@ -42,14 +47,14 @@ SUM_CHECK    = sed -n "s/.*(\([0-9]* stereotype applications\)).*/$(notdir $(MOD
 SUM_PASSED   = sed -n "s/^Passed \([0-9]* [a-z ]*cases\).*/\1 passed (built-in test models)/p"
 SUM_EVL      = sed -n "s/^Passed \([0-9]*\) behavioral cases; all \([0-9]*\) constraints.*/\1 cases, all \2 constraints covered/p"
 SUM_IR       = sed -n "s/.*Errors : \([0-9]*\).*/$(notdir $(MODEL)): \1 errors, wrote $(subst /,\/,$(IR))/p"
-SUM_GENERATE = echo "$$(find $(GENERATED_CODE) -type f -not -path "*/__pycache__/*" | wc -l | tr -d " ") generated files in $(EXAMPLE)/, hand-written code kept"
+SUM_GENERATE = echo "$$(find $(GENERATED_CODE) -type f -not -path "*/__pycache__/*" | wc -l | tr -d " ") generated files in $(EXAMPLE)/; your code in order_application/ kept"
 SUM_PYTEST   = grep -o "[0-9]* passed"
 SUM_LINT     = sed -n "s/^\([0-9]*\) files already formatted/\1 files: ruff, format, ty clean/p"
 SUM_NEGATIVE = sed -n "s/^SUMMARY /$(notdir $(BAD_MODEL)): /p"
 
 .DEFAULT_GOAL := help
 .PHONY: help all check-model test-validation test-model-check ir generate test-generator \
-        lint-example negative demo demo-up demo-requests demo-down clean
+        lint-example negative demo demo-up demo-requests demo-down example-reset clean
 
 help: ## List targets.
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -119,12 +124,25 @@ demo-up: generate $(SECRET) ## Generate, build and start the example with Docker
 	    $(COMPOSE) up --build --wait
 
 # ON CONFLICT keeps this re-runnable against a database that already holds the row.
-demo-requests: ## Seed a customer and call the API: expect 200, 404, 501.
+# Stage is detected from the source: the skeleton answers 501 everywhere; once the route from
+# example/README.md is pasted in, customers return 200 or 404 and orders stay 501.
+demo-requests: ## Seed a customer and call the API; expectations follow the skeleton/implemented stage.
 	@$(STEP) demo-seed 'Seed customer 1 (Ada)' 'grep -o "INSERT [0-9 ]*"' -- \
 	    $(COMPOSE) exec -T order-database psql -U app -d orders_db \
 	    -c "INSERT INTO \"Customer\" (id, name) VALUES (1, 'Ada') ON CONFLICT (id) DO NOTHING"
+	@if grep -qF "$(STUB_MARKER)" $(CLIENT_CODE)/routers.py; then \
+	    printf '\n  Stage: $(BOLD)skeleton$(RESET), every route is a generated stub.\n'; \
+	    printf '  $(DIM)Paste the route from $(EXAMPLE)/README.md (section 3), then run make demo again.$(RESET)\n'; \
+	else \
+	    printf '\n  Stage: $(BOLD)implemented$(RESET), CustomerRouter.get_customer is hand-written.\n'; \
+	fi
 	@printf '\n  $(DIM)%-22s %-8s %-6s %s$(RESET)\n' REQUEST EXPECTED GOT BODY
-	@failed=0; for case in customers/1:200 customers/2:404 orders/1:501; do \
+	@if grep -qF "$(STUB_MARKER)" $(CLIENT_CODE)/routers.py; then \
+	    cases='customers/1:501 customers/2:501 orders/1:501'; \
+	else \
+	    cases='customers/1:200 customers/2:404 orders/1:501'; \
+	fi; \
+	failed=0; for case in $$cases; do \
 	    path=$${case%%:*}; want=$${case##*:}; \
 	    got=$$(curl -s -o .build/logs/response -w '%{http_code}' $(API)/$$path); \
 	    if [ "$$got" = "$$want" ]; then colour='$(GREEN)'; else colour='$(RED)'; failed=1; fi; \
@@ -134,5 +152,9 @@ demo-requests: ## Seed a customer and call the API: expect 200, 404, 501.
 demo-down: ## Stop the example and delete its database volume.
 	@$(STEP) demo-down 'Stop + remove volume' 'echo done' -- $(COMPOSE) down -v
 
-clean: ## Remove generated code, logs and the negative-test output (keeps hand-written code and output/system.yaml).
+example-reset: ## Delete code pasted into example/ and regenerate the skeleton of stubs.
+	rm -rf $(CLIENT_CODE)
+	@$(MAKE) -s --no-print-directory generate
+
+clean: ## Remove generated code, logs and the negative-test output (keeps your code and output/system.yaml).
 	rm -rf $(GENERATED_CODE) .build/negative .build/logs .build/generated
