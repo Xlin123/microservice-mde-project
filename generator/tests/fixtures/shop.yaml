@@ -1,5 +1,4 @@
-# One application and one database, matching the Background of
-# docs/python-generator/generator.feature. Same format as output/system.yaml.
+# One application and one database. Same format as output/system.yaml.
 version: "1.0"
 
 model:

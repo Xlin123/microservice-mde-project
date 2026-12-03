@@ -6,3 +6,6 @@ __pycache__/
 # Written by `make generate` from output/system.yaml; never edit or commit.
 /compose.yaml
 /order-application/order_application_generated/
+# Created by `make generate` as stubs. Paste the route from the root README.md (Demo) here to demo it;
+# `make example-reset` puts the stubs back.
+/order-application/order_application/

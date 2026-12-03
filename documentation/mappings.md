@@ -467,20 +467,14 @@ is an operation on a `«Repository»` class.
 
 ### 5.1 EVL Implementation
 
-The canonical rules live in [`validation/microservices.evl`](../validation/microservices.evl).
+The rules live in [`MicroservicesProfile/validation/microservices.evl`](../MicroservicesProfile/validation/microservices.evl).
 All 55 constraints are implemented; each message starts with its `[CON-xx]` id and lists the affected element and reason on separate lines.
 CON-05 and CON-16 are critiques (warnings); all other checks report errors.
 The validator recognizes inherited stereotypes and canonical UML primitive types,
 excludes profile definitions and library elements, and traverses both class scopes
 and operation call chains with visited sets so cycles terminate.
 
-The executable regression suite is
-[`validation/tests/MicroservicesValidationTest.java`](../validation/tests/MicroservicesValidationTest.java),
-run with [`validation/run_tests.py`](../validation/run_tests.py). It creates isolated
-in-memory models from the profile and standard primitive library, with valid
-scenarios and negative cases for every constraint, plus malformed-model cases.
-No existing repository application model is used as a specification or test fixture.
-See the README for Eclipse launch settings and the headless test command.
+See the README for Eclipse launch settings; `make ir` runs the rules headless through Ant.
 
 For CON-45, the current comparison follows the quoted identifiers shown in Section
 4.7: case is preserved and PostgreSQL's standard 63-byte UTF-8 identifier limit is

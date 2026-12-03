@@ -5,72 +5,55 @@
 Needs Papyrus 7.1 (with Epsilon), a JDK, Ant, uv and Docker. `make help` lists the targets.
 
 ```bash
-make all         # model check, model -> IR, negative case, generate, generator tests, lint
-make test-validation   # the 110-case EVL rule test suite (~4 min), not part of all
-make demo        # run example/ in Docker and call its API (200, 404, 501)
-make demo-down
+make all         # Ant build: EVL validation -> output/system.yaml -> example/
+make demo        # build, run example/ in Docker, call its API, open /docs
+make example-reset   # back to the skeleton after pasting in the route below
+make demo-down   # stop it and delete the database
 ```
 
-If Papyrus is elsewhere, pass `PAPYRUS_PLUGINS=/path/to/Papyrus/plugins`. Each step prints one
-line; full output is in `.build/logs/`, and a failing step prints its log. `VERBOSE=1` streams
-everything.
+`ant -f build.xml` alone does the build: it validates the model with EVL, writes
+`output/system.yaml` only if validation passes, then generates the services into `example/`.
+Override with `-Dmodel.file=`, `-Doutput.file=` and `-Dcode.dir=` (absolute paths).
 
-## Checking a saved model
+## Demo
 
-Before validating or transforming a model, check that Papyrus saved its profile data intact:
+`example/` holds no application code: the build writes it as a skeleton whose routes answer
+501. `make demo` shows that; paste in one route and run `make demo` again. It detects
+the stage from `routers.py` and checks the matching status codes (customer 1 is 200, customer 2
+is 404, orders stay 501).
 
-```bash
-python3 tools/model-check/check_model.py MicroServiceModels/MicroServiceModels.uml
+In `example/order-application/order_application/repositories.py`, replace the imports with:
+
+```python
+from sqlalchemy import orm
+
+from order_application_generated import repositories, schemas
+from order_application_generated.db import models
+from order_application_generated.runtime.errors import NotImplementedOperation
 ```
 
-This needs only the EMF and UML2 jars bundled with Papyrus, not Epsilon. See
-`docs/model-serialization/serialization.md` for which files must be loaded together and how
-to hand a model to the transformation pipeline.
+and replace `find_customer` in `CustomerRepositoryImpl` with:
 
-## Generating the Python services
-
-Needs [uv](https://docs.astral.sh/uv/). Input is `output/system.yaml` (from `ant -f build.xml`).
-
-```bash
-cd generator
-uv run microservice-generator ../output/system.yaml out
-uv run pytest
+```python
+    def find_customer(self, *, customer_id: int) -> schemas.CustomerSchema | None:
+        with orm.Session(self.order_database_engine) as session:
+            customer = session.get(models.Customer, customer_id)
+            return None if customer is None else schemas.CustomerSchema.model_validate(customer)
 ```
 
-Each application becomes `out/<project>/`, e.g. `out/order-application/`:
+In `example/order-application/order_application/routers.py`, replace `get_customer` in
+`CustomerRouterImpl` with:
 
-- `order_application_generated/`: replaced every run; don't edit.
-- `order_application/`, `pyproject.toml`: created once; yours.
-
-From the project directory:
-
-```bash
-uv lock                       # once; commit uv.lock
-export ORDER_DATABASE_URL='postgresql+psycopg://<user>:<password>@localhost:5433/orders_db'
-# or: a URL without the password, plus ORDER_DATABASE_PASSWORD_FILE=<path to the password>
-uv run uvicorn order_application.main:app
-uv run ruff check . && uv run ruff format --check . && uv run ty check .
-docker build -f order_application_generated/Dockerfile -t order-application .
+```python
+    def get_customer(self, *, customer_id: int) -> schemas.CustomerSchema | None:
+        return self.customer_repository.find_customer(customer_id=customer_id)
 ```
 
-Stubs answer 501 until you implement them in `order_application/routers.py`. The server
-creates missing tables when it starts.
-
-Run the whole system with Docker Compose, from `out/`, after `uv lock` in each project:
-
-```bash
-mkdir -p secrets && (umask 077; openssl rand -hex 16 > secrets/order-database-password)
-docker compose up --build --wait   # returns once each app is serving, so it reached its databases
-docker compose exec order-database psql -U app -d orders_db -c '\dt'   # the tables the app created
-```
-
-A worked example with every step, from model to a database round trip: `example/`.
-
-Design: `docs/python-generator/`.
+Design: `documentation/architecture.md`.
 
 ## Running the EVL validation
 
-The canonical rules in `validation/microservices.evl` implement CON-01 through
+The rules in `MicroservicesProfile/validation/microservices.evl` (the file `build.xml` runs) implement CON-01 through
 CON-55 in Section 5 of `documentation/mappings.md`. Each message starts with its
 `[CON-xx]` id, followed by the affected element and a reason on separate lines.
 The console also reports the total errors and warnings. CON-05 and CON-16 are warnings; all other rules report errors.
@@ -79,7 +62,7 @@ Prerequisites: Eclipse with Papyrus and Epsilon installed (Help, Install New Sof
 `https://download.eclipse.org/epsilon/updates/`, pick "Epsilon Core" and "Epsilon EMF
 Integration"). Import the profile project and the project containing your application model.
 
-1. Open `validation/microservices.evl` and choose Run As, EVL Validation.
+1. Open `MicroservicesProfile/validation/microservices.evl` and choose Run As, EVL Validation.
 2. On the Models tab add a model of type **UML model**:
    - Name: `Model`
    - Model file: the `.uml` application model to validate, with `MicroservicesProfile` applied
@@ -87,7 +70,7 @@ Integration"). Import the profile project and the project containing your applic
 3. Run. Failures appear in the Validation view; `constraint` rows are errors, `critique`
    rows are warnings.
 
-Save the launch configuration as `validation/microservices.launch` (Common tab, Shared file)
+Save the launch configuration as `MicroservicesProfile/validation/microservices.launch` (Common tab, Shared file)
 so the team gets the same settings.
 
 The validator follows method dependencies through service and utility branches,
@@ -95,24 +78,6 @@ checks router scopes independently through class dependencies, and terminates on
 cycles. Inherited container roles are recognized. Profile definitions, stereotype
 extensions and canonical UML libraries are excluded from application validation.
 Standard primitive types are checked by library identity, not just by name.
-
-## Running the validation tests without Eclipse
-
-With Python 3, a JDK, and Papyrus/Epsilon jars installed locally, run:
-
-```bash
-python3 validation/run_tests.py --plugins /path/to/Papyrus/plugins
-```
-
-Alternatively set `EPSILON_PLUGINS`. The runner also recognizes
-`~/Applications/papyrus-7.1/Papyrus/plugins` by default. It compiles the test harness
-into a temporary directory and runs the actual EVL engine. It does not download
-dependencies or load or modify any repository application model.
-
-The tests create isolated in-memory models from the shared profile and standard
-primitive library. They cover valid direct and service-mediated calls, utility
-cycles, association-owned and class-owned ends, optional and collection returns,
-all 55 constraint failures, and malformed or unresolved model elements.
 
 ## Validation policies
 
