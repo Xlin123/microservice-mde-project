@@ -1,21 +1,20 @@
 # Example: OrderApplication end to end
 
-Generated from `output/system.yaml` (the `OrderMicroserviceDemo` model), with one route
-implemented by hand: `GET /customers/{customer_id}`. Everything else is as generated.
+Generated from `output/system.yaml` (the `OrderMicroserviceDemo` model). No application
+code is committed: `make generate` writes the whole app as a skeleton whose routes answer
+501, and section 3 has the code that implements `GET /customers/{customer_id}`.
 
-Only the client-owned files are committed. Generate the rest, then run it, from the
-repository root:
+The demo, from the repository root:
 
 ```bash
-make generate    # writes compose.yaml and order_application_generated/; keeps the files below
-make demo        # generates, starts it in Docker, calls the API, opens /docs
+make demo            # skeleton: every route answers 501; opens /docs
+                     # paste the two snippets from section 3
+make demo            # implemented: /customers/1 answers 200, /customers/2 404
+make example-reset   # remove the pasted code and go back to the skeleton
+make demo-down       # stop it and delete the database
 ```
 
-Hand-written changes, the only ones in this directory:
-
-- `order_application/repositories.py`: `CustomerRepositoryImpl.find_customer` reads
-  the customer with SQLAlchemy.
-- `order_application/routers.py`: `CustomerRouterImpl.get_customer` calls it.
+`make demo` detects the stage from `routers.py` and checks the matching status codes.
 
 ## 1. Model to IR
 
@@ -39,7 +38,7 @@ To run this example instead, use `make demo` from the repository root.
 
 ## 3. Implement a route
 
-In `order-application/order_application/repositories.py`:
+In `order-application/order_application/repositories.py`, replace the imports with:
 
 ```python
 from sqlalchemy import orm
@@ -49,6 +48,8 @@ from order_application_generated.db import models
 from order_application_generated.runtime.errors import NotImplementedOperation
 ```
 
+and replace `find_customer` in `CustomerRepositoryImpl` with:
+
 ```python
     def find_customer(self, *, customer_id: int) -> schemas.CustomerSchema | None:
         with orm.Session(self.order_database_engine) as session:
@@ -56,19 +57,18 @@ from order_application_generated.runtime.errors import NotImplementedOperation
             return None if customer is None else schemas.CustomerSchema.model_validate(customer)
 ```
 
-In `order-application/order_application/routers.py`:
+In `order-application/order_application/routers.py`, replace `get_customer` in
+`CustomerRouterImpl` with:
 
 ```python
     def get_customer(self, *, customer_id: int) -> schemas.CustomerSchema | None:
         return self.customer_repository.find_customer(customer_id=customer_id)
 ```
 
-Check before building:
+Check before building, from the repository root:
 
 ```bash
-cd order-application
-uv run ruff check . && uv run ruff format --check . && uv run ty check .
-cd ..
+make lint-example
 ```
 
 ## 4. Run
@@ -87,8 +87,9 @@ docker compose down -v
 From the repository root:
 
 ```bash
-ant -f build.xml -Dmodel.file=MicroServiceModels/MicroServiceModels.uml -Doutput.file=/tmp/mde-neg/system.yaml
+make negative
 ```
 
-The build stops with `Errors : 8` and `BUILD FAILED`; no IR is written, so nothing is
-generated.
+EVL reports 14 violations of 8 constraints and Ant stops with `BUILD FAILED`; no IR is
+written, so nothing is generated. Calling Ant yourself needs absolute paths: a relative
+`-Dmodel.file` breaks the profile references and reports unrelated errors.
