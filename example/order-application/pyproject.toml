@@ -28,6 +28,9 @@ package = false
 
 [tool.ruff]
 line-length = 110
+# This example gitignores order_application_generated/ (`make generate` writes it), but
+# the checks must still cover it.
+respect-gitignore = false
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "S"]
@@ -42,3 +45,7 @@ generated = ["order_application_generated"]
 
 [tool.ruff.format]
 quote-style = "single"
+
+[tool.ty.src]
+# See respect-gitignore above.
+respect-ignore-files = false

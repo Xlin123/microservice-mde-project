@@ -3,6 +3,14 @@
 Generated from `output/system.yaml` (the `OrderMicroserviceDemo` model), with one route
 implemented by hand: `GET /customers/{customer_id}`. Everything else is as generated.
 
+Only the client-owned files are committed. Generate the rest, then run it, from the
+repository root:
+
+```bash
+make generate    # writes compose.yaml and order_application_generated/; keeps the files below
+make demo        # generates, starts it in Docker, calls the API, opens /docs
+```
+
 Hand-written changes, the only ones in this directory:
 
 - `order_application/repositories.py`: `CustomerRepositoryImpl.find_customer` reads
@@ -27,7 +35,7 @@ cd /tmp/mde-e2e
 mkdir -p secrets && (umask 077; openssl rand -hex 16 > secrets/order-database-password)
 ```
 
-To run this example instead, `cd example` and do only the last line.
+To run this example instead, use `make demo` from the repository root.
 
 ## 3. Implement a route
 

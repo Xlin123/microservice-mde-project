@@ -56,3 +56,4 @@
 | 52 | Databases have a `pg_isready` healthcheck and applications one on `/openapi.json`; PostgreSQL is `postgres:17-alpine`. | `docker compose up --wait` returns only once services answer. |
 | 53 | `volume` is a Docker named volume, validated as one. Compose service names and volumes must be unique. | Invalid or shared volumes would fail or corrupt data. |
 | 54 | `example/` is the generated output of `output/system.yaml` with one route implemented by hand; a test runs ruff and ty on it. | A runnable walkthrough that still compiles. |
+| 55 | `example/` commits only client-owned files (`order_application/`, `pyproject.toml`, `uv.lock`). `compose.yaml` and `order_application_generated/` are gitignored and written by `make generate`; targets that need them depend on it. | Generated code can't drift from the generator; one command rebuilds it. |

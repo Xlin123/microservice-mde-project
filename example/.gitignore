@@ -2,3 +2,7 @@
 __pycache__/
 .ruff_cache/
 .pytest_cache/
+
+# Written by `make generate` from output/system.yaml; never edit or commit.
+/compose.yaml
+/order-application/order_application_generated/
