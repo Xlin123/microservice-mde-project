@@ -2,9 +2,12 @@
 % Build from this directory with: tectonic final-report.tex
 \documentclass[sigconf,nonacm]{acmart}
 
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage{listings}
 \usepackage{longtable}
 \usepackage{graphicx}
+\usepackage{tabularx}
 
 \settopmatter{printacmref=false}
 
@@ -49,8 +52,110 @@
 \subsection{Model-Driven Pipeline Overview}
 
 \subsection{UML Profile and Microservice Mappings}
+A custom UML profile was created to capture microservice capabilities within extended UML objects. 
+Profiles reduced complexity for parsing models, as stereotypes remove ambiguity from generic UML objects.
+Table~\ref{tab:microservice-stereotypes} lists the eight stereotypes and the HTTP method enumeration. 
+
+Tagged values capture configuration details such as container ports, database settings, router prefixes and endpoint paths. 
+The \st{ApplicationService} and \st{DatabaseService} stereotypes extend UML Components to represent containers.
+Each application component owns its router, service and repository classes, while each database component owns its entity classes.
+Grouping these classes under their owning component makes it clear which parts of the model belong to each container.
+Dependencies describe usage between elements and calls between operations.
+Associations between entities represent database relationships. 
+
+Appendix~\ref{app:uml-profile} provides the complete profile diagram
+(Figure~\ref{fig:uml-profile}) and the tagged-value definitions
+(Table~\ref{tab:profile-tagged-values}).
+\begin{table}[htbp]
+    \caption{Stereotypes and enumeration defined by the microservice UML profile.}
+    \label{tab:microservice-stereotypes}
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabularx}{\columnwidth}{@{}llX@{}}
+        \toprule
+        Profile element & UML element & Purpose \\
+        \midrule
+        \st{ContainerizedService} & Component & Common container configuration \\
+        \st{ApplicationService} & Component & FastAPI application container \\
+        \st{DatabaseService} & Component & PostgreSQL database container \\
+        \st{Router} & Class & Groups HTTP endpoints \\
+        \st{Route} & Operation & Defines an HTTP endpoint \\
+        \st{Service} & Class & Contains business logic \\
+        \st{Repository} & Class & Provides database access \\
+        \st{Entity} & Class & Represents a database table \\
+        \code{HttpMethod} & Enumeration & Defines GET, POST, PUT, PATCH and DELETE \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\st{ApplicationService} and \st{DatabaseService} inherit from
+\st{ContainerizedService}. The profile also defines \code{HttpMethod} as an
+enumeration rather than a stereotype.
+
+\subsubsection{SQL Mappings}
+PostgreSQL is the target database system. Each class with the \st{Entity} stereotype represents a PostgreSQL table.
+Each scalar attribute of the entity is mapped to a table column.
+To simplify the design, each table has a single-column primary key, identified by setting the attribute's \code{isID} property to true.
+Only one-to-many associations are permitted between tables.
+These associations map to foreign-key constraints, with multiplicities determining nullability.
+The default delete behaviour is \code{ON DELETE RESTRICT}.
+Required values produce \code{NOT NULL} columns, while optional values permit \code{NULL}.
+Association foreign keys are placed on the many side and use the referenced primary key's type.
+Table~\ref{tab:sql-type-mappings} summarizes the supported column types.
+
+\begin{table}[htbp]
+    \caption{UML primitive types and their PostgreSQL mappings.}
+    \label{tab:sql-type-mappings}
+    \centering
+    \small
+    \begin{tabular}{@{}ll@{}}
+        \toprule
+        UML primitive type & PostgreSQL type \\
+        \midrule
+        \code{String} & \code{TEXT} \\
+        \code{Integer} & \code{BIGINT} \\
+        \code{Boolean} & \code{BOOLEAN} \\
+        \code{Real} & \code{DOUBLE PRECISION} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
 \subsection{Model Validation with EVL}
+EVL (Epsilon Validation Language) defines constraints that check whether models follow the rules of the DSL before YAML and code generation.
+Rules are organized into contexts that select the UML element types to inspect.
+Guards narrow the selection to elements for which a rule applies, such as classes with the \st{Router} stereotype.
+Each check tests a required condition, such as whether a router is owned by an \st{ApplicationService} component.
+If the check fails, a message explains the violation.
+
+The EVL validator inspects stereotypes, tagged values, ownership, dependencies, method signatures and entity associations to assess model validity.
+
+The scope of validation only applies to UML models; business logic and handwritten code are not validated in this design.
+Table~\ref{tab:constraint-groups} groups the 55 validation rules by purpose.
+Of these rules, 53 report errors and two report warnings. The Ant build stops on errors and, by default, warnings.
+
+\begin{table}[htbp]
+    \caption{EVL validation rules grouped by purpose.}
+    \label{tab:constraint-groups}
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabularx}{\columnwidth}{@{}p{0.28\columnwidth}Xr@{}}
+        \toprule
+        Constraint group & Main checks & Count \\
+        \midrule
+        Structure and ownership & Correct owners and compatible stereotype roles & 7 \\
+        API routing & HTTP methods, paths, parameters and route uniqueness & 12 \\
+        Container configuration & Ports, database settings and database dependencies & 4 \\
+        Dependencies and isolation & Permitted calls, matching dependencies and router boundaries & 9 \\
+        Naming & Required, unique and usable names & 3 \\
+        Database integrity & Column types, keys, associations and foreign-key consistency & 13 \\
+        Method signatures and calls & Parameter types, directions, multiplicities, defaults and call targets & 7 \\
+        \midrule
+        \textbf{Total} & & \textbf{55} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
 
 \subsection{UML-to-YAML Transformation and Traceability}
 
@@ -126,5 +231,43 @@ booking model. Validation reports eight errors and stops before YAML generation.
     \Description{Console output listing failed EVL constraints for the booking model, followed by the validation summary and build failure.}
     \label{fig:booking-validation-results}
 \end{figure*}
+
+\subsection{UML Profile and Tagged Values}\label{app:uml-profile}
+Figure~\ref{fig:uml-profile} shows the stereotype extensions, inheritance and
+HTTP method enumeration. Table~\ref{tab:profile-tagged-values} documents the
+custom tagged values defined by the profile.
+
+\begin{figure*}[p]
+    \centering
+    \includegraphics[width=\textwidth]{../../image_assets/Profile_Diagram.PNG}
+    \caption{Microservice UML profile showing stereotypes, tagged values, metaclass extensions and stereotype inheritance.}
+    \Description{ApplicationService and DatabaseService inherit from ContainerizedService, which extends Component. Entity, Service, Repository and Router extend Class; Route extends Operation and uses the HttpMethod enumeration.}
+    \label{fig:uml-profile}
+\end{figure*}
+
+\begin{table*}[p]
+    \caption{Custom tagged values defined by the microservice UML profile.}
+    \label{tab:profile-tagged-values}
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{@{}lllX@{}}
+        \toprule
+        Defining stereotype & Tagged value & Type & Meaning \\
+        \midrule
+        \st{ContainerizedService} & \code{hostPort} & Integer & Published host port; inherited by application and database services. \\
+        \st{ApplicationService} & \code{containerPort} & Integer & Internal application port; defaults to 8080. \\
+        \st{DatabaseService} & \code{databaseName} & String & Name of the PostgreSQL database. \\
+        \st{DatabaseService} & \code{databaseVolume} & String & Database storage volume or path. \\
+        \st{DatabaseService} & \code{containerPort} & Integer & Internal database port; defaults to 5432. \\
+        \st{Router} & \code{prefix} & String & Static URL prefix shared by the router's endpoints. \\
+        \st{Route} & \code{method} & \code{HttpMethod} & HTTP method: GET, POST, PUT, PATCH or DELETE. \\
+        \st{Route} & \code{path} & String & Endpoint path appended to the owning router's prefix. \\
+        \bottomrule
+    \end{tabularx}
+\end{table*}
+
+\st{Entity}, \st{Service} and \st{Repository} introduce no custom tagged values.
+Entity columns and primary keys use standard UML properties, including
+\code{type}, multiplicity and \code{isID}.
 
 \end{document}
