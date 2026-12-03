@@ -197,20 +197,20 @@ The build run passed the EVL stage, successfully generated YAML and traceability
 
 \section{Limitations and Future Work}\label{sec:limitations}
 
-The current implementation produces deployable containerized microservices. 
+The current implementation produces deployable scaffolding for containerized microservices.
 However, its design scope limits the range of supported architectures. 
 These restrictions were introduced to prioritize a working MDE pipeline.
 
-\subsection{Router and Service Design Constraints}
-One substantial limitation is caused by router isolation and forced persistence. 
-A router is permitted a single repository, which prevents complex workflows involving single routers and multiple data repositories.
-Requiring every route to reach exactly one repository prevents persistence-free endpoints for use-cases such as email sending or callbacks. 
-Additionally service classes cannot be reused across different router classes. 
+\subsection{Router, Repository and Service Design Constraints}
+One substantial limitation is caused by router isolation and mandatory persistence access.
+Each router is limited to one repository, which prevents workflows that require a router to access multiple repositories.
+Requiring every route to reach exactly one repository prevents persistence-free endpoints for use cases such as sending emails or handling callbacks.
+Additionally, service and repository classes cannot be shared across routers.
 
 \subsection{Database Design Constraints}
-The database mapping between SQL tables and the 'Entity' stereotype is limited by design.
-Datatypes are restricted to a subset of standard UML primitive types, preventing a designer from implementing table attributes with 
-types such as DATETIME or UUID. In addition composite keys, one-to-one and many-to-many associations are unsupported.
+The mapping between PostgreSQL tables and classes with the \st{Entity} stereotype is limited by design.
+Data types are restricted to a subset of standard UML primitive types, preventing designers from directly modelling columns with
+types such as timestamps or UUIDs. In addition, composite keys and direct one-to-one and many-to-many associations are unsupported.
 Future work could support additional relationship types, composite keys and extended data types.
 
 \subsection{Technology Stack Dependency}
@@ -221,6 +221,13 @@ Future work could support additional frameworks to accommodate different applica
 The current mappings do not support communication between application services.
 Multiple microservices can be represented, but interactions through HTTP calls or asynchronous messaging cannot be explicitly modeled.
 Future work could extend the profile to describe these interactions and generate the corresponding communication code.
+
+\subsection{Regeneration Limits and Behavioural Modelling Support}
+The current approach is designed to capture only the structural characteristics of microservices. 
+The generated abstract interfaces require developers to implement the declared methods, but they do not ensure that handwritten business logic follows the model’s declared calls. 
+Model changes may therefore require manual updates to implementations.
+Extending the approach to incorporate UML activity diagrams, sequence diagrams, and state machines could enable the specification of business logic, inter-service communication, and state-dependent behaviour, respectively. 
+Such an extension would require additional modelling constraints and transformation rules to support the deterministic generation of behavioural implementations.
 
 \section{Conclusion}\label{sec:conclusion}
 This project demonstrated how modelling tools can be extended to support microservice development.
