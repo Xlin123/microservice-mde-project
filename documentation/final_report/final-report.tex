@@ -55,6 +55,8 @@
 A custom UML profile was created to capture microservice capabilities within extended UML objects. 
 Profiles reduced complexity for parsing models, as stereotypes remove ambiguity from generic UML objects.
 Table~\ref{tab:microservice-stereotypes} lists the eight stereotypes and the HTTP method enumeration. 
+The OrderMicroserviceDemo sample model illustrates how these stereotypes represent an order-management application and its database.
+Its use as the valid evaluation input is described in Section~\ref{sec:evaluation-setup}.
 
 Tagged values capture configuration details such as container ports, database settings, router prefixes and endpoint paths. 
 The \st{ApplicationService} and \st{DatabaseService} stereotypes extend UML Components to represent containers.
@@ -130,7 +132,7 @@ If the check fails, a message explains the violation.
 
 The EVL validator inspects stereotypes, tagged values, ownership, dependencies, method signatures and entity associations to assess model validity.
 
-The scope of validation only applies to UML models; business logic and handwritten code are not validated in this design.
+Validation applies only to the input UML model; it does not verify business logic or handwritten implementations.
 Table~\ref{tab:constraint-groups} groups the 55 validation rules by purpose.
 Of these rules, 53 report errors and two report warnings. The Ant build stops on errors and, by default, warnings.
 
@@ -158,6 +160,21 @@ Of these rules, 53 report errors and two report warnings. The Ant build stops on
 \end{table}
 
 \subsection{UML-to-YAML Transformation and Traceability}
+EGL (Epsilon Generation Language) generates an intermediate YAML file representing the microservice UML model.
+The YAML file is consumed by the downstream code generator and provides a more readable representation of the system than the UML model's XMI format.
+The EGL template uses embedded code to traverse the loaded UML model and insert element values into the YAML structure.
+Dependencies become \code{depends\_on} and \code{calls} entries, while container components become container entries.
+Appendix~\ref{app:yaml-schema} presents the generalized YAML representation in Listing~\ref{lst:generalized-yaml-schema}.
+
+\subsubsection{Transformation Traceability}
+The EGL pipeline also generates a DOT file describing the transformation's source-to-target mappings.
+DOT is a text format for describing nodes and connections that Graphviz turns into a diagram.
+DOT was chosen because it provides explicit source-to-target mappings and integrates easily into our command-line automation.
+During YAML generation, the transformation collects trace links between source UML elements and their corresponding YAML entries.
+These links are passed to \code{trace\_to\_dot.egl}, which generates the DOT file.
+Graphviz can render this file as an SVG diagram, the recorded mappings between UML elements and YAML entries.
+The generated mapping diagram is shown in Figure~\ref{fig:transformation-trace} in Appendix~\ref{app:transformation-trace}.
+
 
 \subsection{Python Code Generation}
 
@@ -166,9 +183,9 @@ Of these rules, 53 report errors and two report warnings. The Ant build stops on
 \subsection{Apache Ant Build Automation and Container Deployment}
 
 \section{Evaluation}\label{sec:evaluation}
-\subsection{Evaluation Setup}
+\subsection{Evaluation Setup}\label{sec:evaluation-setup}
 Evaluation was conducted by testing the full automation build with one valid and one invalid model.
-The valid model is the sample OrderMicroServiceDemo model referenced in section 1.2. 
+The valid input is the OrderMicroserviceDemo sample model, which represents order and customer management using application and database containers, routers, services, repositories and entities.
 The invalid model, booking service represents a system that graphically could represent a service but fails validity in the pipeline.
 
 \subsection{End-to-End Pipeline Evaluation}
@@ -206,12 +223,15 @@ Multiple microservices can be represented, but interactions through HTTP calls o
 Future work could extend the profile to describe these interactions and generate the corresponding communication code.
 
 \section{Conclusion}\label{sec:conclusion}
-This project provided valuable perspectives into the extensibility of modelling tools and how this can be applied to the field of microservice development.
-This paper showed that using UML Profiles, EVL validation, EGL transformations, and a custom code generator yielded a fully automated pipeline for generating executable microservices in FastAPI.
-A main lesson learned was the complexity of balancing usability for modelers and having deterministic transformations. 
-Project scope limited the permitted design patterns, which allowed us to quickly prototype the design at the sacrifice of applicability.
-Our approach shows that MDE based development of microservices can be automated and is feasible within a small scope of design patterns.
-Future work for this topic will be extending profiles and constraints to allow more flexibility to modellers, and also allowing integration of behavioural models into the workflow to be able to generate dynamic code.
+This project demonstrated how modelling tools can be extended to support microservice development.
+UML profiles, EVL validation, EGL transformations and a custom code generator formed an automated pipeline for generating FastAPI microservice scaffolding.
+
+A key lesson was the difficulty of balancing usability for modellers with deterministic transformations.
+Restricting the supported design patterns enabled rapid prototyping but reduced the approach's applicability.
+The results demonstrate the feasibility of automating model-driven microservice generation within a defined set of design patterns.
+
+Future work could extend the profile and validation rules to give modellers greater flexibility.
+Integrating behavioural models could also support the generation of method implementations, reducing the amount of handwritten code required.
 
 
 
@@ -269,5 +289,33 @@ custom tagged values defined by the profile.
 \st{Entity}, \st{Service} and \st{Repository} introduce no custom tagged values.
 Entity columns and primary keys use standard UML properties, including
 \code{type}, multiplicity and \code{isID}.
+
+\clearpage
+\onecolumn
+\subsection{Generalized YAML Schema}\label{app:yaml-schema}
+Listing~\ref{lst:generalized-yaml-schema} presents the generalized YAML template
+used by the transformation. The opening explanatory comments are omitted;
+placeholders indicate where model values are inserted. This template documents
+the intermediate representation rather than defining a machine-enforced schema.
+
+\lstinputlisting[
+    firstline=19,
+    basicstyle=\ttfamily\scriptsize,
+    caption={Generalized YAML template for the system intermediate representation.},
+    label={lst:generalized-yaml-schema}
+]{../generalized-system-schema.yaml}
+
+\clearpage
+\subsection{Generated Transformation Trace}\label{app:transformation-trace}
+Figure~\ref{fig:transformation-trace} shows the traceability diagram generated
+for the OrderMicroserviceDemo model.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth,height=0.80\textheight,keepaspectratio]{../../image_assets/OrderMicroserviceDemo.trace.pdf}
+    \caption{Generated traceability diagram linking UML model elements to YAML entries for OrderMicroserviceDemo.}
+    \Description{Graphviz transformation trace showing source UML elements, generated YAML entries and the links between them.}
+    \label{fig:transformation-trace}
+\end{figure}
 
 \end{document}
