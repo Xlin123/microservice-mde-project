@@ -4,7 +4,7 @@
 # Models used:
 #   MODEL      the good model (order demo). Checked, validated by EVL, turned into the IR.
 #   BAD_MODEL  a model that breaks the rules (booking). EVL must reject it.
-#   example/   the app generated earlier from MODEL; `make demo` runs it as checked in.
+#   example/   only the hand-written code is committed; `make generate` adds the rest from the IR.
 # Override paths with e.g. `make all PAPYRUS_PLUGINS=/path/to/plugins`.
 # Each step prints one line; full output is in .build/logs/. `VERBOSE=1` streams it instead.
 
@@ -12,7 +12,8 @@ PAPYRUS_PLUGINS ?= $(HOME)/Applications/papyrus-7.1/Papyrus/plugins
 MODEL           ?= MicroServiceModels/OrderMicroserviceDemo.uml
 BAD_MODEL       ?= MicroServiceModels/MicroServiceModels.uml
 IR              := output/system.yaml
-GENERATED       := .build/generated
+# The generator replaces these whole every run and never touches the hand-written package.
+GENERATED_CODE  := example/order-application/order_application_generated example/compose.yaml
 NEGATIVE_IR     := .build/negative/system.yaml
 EXAMPLE         := example
 COMPOSE         := docker compose -f $(EXAMPLE)/compose.yaml
@@ -41,7 +42,7 @@ SUM_CHECK    = sed -n "s/.*(\([0-9]* stereotype applications\)).*/$(notdir $(MOD
 SUM_PASSED   = sed -n "s/^Passed \([0-9]* [a-z ]*cases\).*/\1 passed (built-in test models)/p"
 SUM_EVL      = sed -n "s/^Passed \([0-9]*\) behavioral cases; all \([0-9]*\) constraints.*/\1 cases, all \2 constraints covered/p"
 SUM_IR       = sed -n "s/.*Errors : \([0-9]*\).*/$(notdir $(MODEL)): \1 errors, wrote $(subst /,\/,$(IR))/p"
-SUM_GENERATE = echo "$$(find $(GENERATED) -type f -not -path "*/__pycache__/*" | wc -l | tr -d " ") files in $(GENERATED)/"
+SUM_GENERATE = echo "$$(find $(GENERATED_CODE) -type f -not -path "*/__pycache__/*" | wc -l | tr -d " ") generated files in $(EXAMPLE)/, hand-written code kept"
 SUM_PYTEST   = grep -o "[0-9]* passed"
 SUM_LINT     = sed -n "s/^\([0-9]*\) files already formatted/\1 files: ruff, format, ty clean/p"
 SUM_NEGATIVE = sed -n "s/^SUMMARY /$(notdir $(BAD_MODEL)): /p"
@@ -86,15 +87,17 @@ negative: ## Check EVL rejects BAD_MODEL; passes only if EVL reports violations.
 	    sh tools/expect-evl-failure.sh $(ANT) -Dmodel.file=$(abspath $(BAD_MODEL)) \
 	    -Doutput.file=$(abspath $(NEGATIVE_IR))
 
-generate: ## Generate Python services from output/system.yaml into .build/generated.
+# Uses the committed output/system.yaml, so it needs no Papyrus; run `make ir` first to refresh it.
+generate: ## Generate the example's services from output/system.yaml into example/.
 	@$(STEP) generate 'Generate services' '$(SUM_GENERATE)' -- \
-	    uv run --project generator microservice-generator $(IR) $(GENERATED)
+	    uv run --project generator microservice-generator $(IR) $(EXAMPLE)
 
-test-generator: ## Run the generator's tests.
+# The generator tests type-check example/, which needs its generated package.
+test-generator: generate ## Run the generator's tests.
 	@$(STEP) test-generator 'Generator tests' '$(SUM_PYTEST)' -- \
 	    sh -c 'cd generator && uv run pytest'
 
-lint-example: ## Lint, format-check and type-check example/order-application.
+lint-example: generate ## Lint, format-check and type-check example/order-application.
 	@$(STEP) lint-example 'Example app checks' '$(SUM_LINT)' -- \
 	    sh -c 'cd $(EXAMPLE)/order-application && uv run ruff check . && uv run ruff format --check . && uv run ty check .'
 
@@ -102,7 +105,7 @@ $(SECRET):
 	@mkdir -p $(dir $@)
 	@umask 077 && openssl rand -hex 16 > $@
 
-demo: ## Run example/ (generated from MODEL), call its API, open /docs (leaves it running).
+demo: ## Generate and run example/, call its API, open /docs (leaves it running).
 	@$(call header,4. Run the generated app from $(EXAMPLE)/)
 	@$(MAKE) -s --no-print-directory demo-up demo-requests
 	@printf '\n  Swagger UI: $(BOLD)$(API)/docs$(RESET)\n'
@@ -111,7 +114,7 @@ demo: ## Run example/ (generated from MODEL), call its API, open /docs (leaves i
 	 elif command -v xdg-open >/dev/null; then xdg-open $(API)/docs; fi
 	@printf '\n$(DIM)Still running. Stop with: make demo-down$(RESET)\n'
 
-demo-up: $(SECRET) ## Build and start the example with Docker Compose.
+demo-up: generate $(SECRET) ## Generate, build and start the example with Docker Compose.
 	@$(STEP) demo-up 'Start app + database' 'echo "app on $(API), postgres on 127.0.0.1:5433"' -- \
 	    $(COMPOSE) up --build --wait
 
@@ -131,5 +134,5 @@ demo-requests: ## Seed a customer and call the API: expect 200, 404, 501.
 demo-down: ## Stop the example and delete its database volume.
 	@$(STEP) demo-down 'Stop + remove volume' 'echo done' -- $(COMPOSE) down -v
 
-clean: ## Remove generated services, logs and the negative-test output (keeps output/system.yaml).
-	rm -rf $(GENERATED) .build/negative .build/logs
+clean: ## Remove generated code, logs and the negative-test output (keeps hand-written code and output/system.yaml).
+	rm -rf $(GENERATED_CODE) .build/negative .build/logs .build/generated
