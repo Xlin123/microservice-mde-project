@@ -5,7 +5,7 @@
 Needs Papyrus 7.1 (with Epsilon), a JDK, Ant, uv and Docker. `make help` lists the targets.
 
 ```bash
-make all         # Ant build: EVL validation -> output/system.yaml -> example/
+make generate    # Ant build: EVL validation -> output/system.yaml -> example/
 make demo        # build, run example/ in Docker, call its API, open /docs
 make example-reset   # back to the skeleton after pasting in the route below
 make demo-down   # stop it and delete the database
@@ -18,10 +18,12 @@ Override with `-Dmodel.file=`, `-Doutput.file=` and `-Dcode.dir=` (absolute path
 ## Demo
 
 `example/` holds no application code: the build writes it as a skeleton whose routes answer
-501. `make demo` shows that; paste in one route and run `make demo` again. It detects
-the stage from `routers.py` and checks the matching status codes (customer 1 is 200, customer 2
-is 404, orders stay 501).
+501. `make demo` shows that; `make demo-implement` then adds one route by applying
+`tools/demo-implement.patch`, rebuilds the app and calls it again. Both detect the stage from
+`routers.py` and check the matching status codes (customer 1 is 200, customer 2 is 404, orders
+stay 501). `make example-reset` returns to the skeleton.
 
+The patch makes these edits, which you can also paste in by hand.
 In `example/order-application/order_application/repositories.py`, replace the imports with:
 
 ```python

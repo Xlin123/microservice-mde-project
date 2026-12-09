@@ -777,6 +777,17 @@ post ValidationSummary {
   failures.addAll(System.getContext().getUnsatisfiedConstraints());
   var errors = failures.select(f | not f.getConstraint().isCritique()).size();
   var warnings = failures.size() - errors;
+  // One line per rule, in declaration order, so a run shows every rule that was checked.
+  // The Makefile picks these lines out of the Ant log by their 'rule ' prefix.
+  var failedRules = failures.collect(f | f.getConstraint()).asSet();
+  for (rule in System.getContext().getModule().getConstraints()) {
+    var outcome = 'PASS';
+    if (failedRules.includes(rule)) {
+      outcome = 'FAIL';
+      if (rule.isCritique()) { outcome = 'WARN'; }
+    }
+    ('rule ' + outcome + ' ' + rule.getConstraintContext().getTypeName() + '.' + rule.getName()).println();
+  }
   if (failures.isEmpty()) {
     'Validation succeeded: no errors or warnings.'.println();
   }
