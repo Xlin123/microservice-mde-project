@@ -184,16 +184,74 @@ The generated mapping diagram is shown in Figure~\ref{fig:transformation-trace} 
 
 \section{Evaluation}\label{sec:evaluation}
 \subsection{Evaluation Setup}\label{sec:evaluation-setup}
-Evaluation was conducted by testing the full automation build with one valid and one invalid model.
+The pipeline was evaluated using one valid and one invalid model.
 The valid input is the OrderMicroserviceDemo sample model, which represents order and customer management using application and database containers, routers, services, repositories and entities.
-The invalid model, booking service represents a system that graphically could represent a service but fails validity in the pipeline.
+The invalid booking model represents a service but fails the EVL validation rules.
+These models check whether valid input completes the pipeline and invalid input is rejected before transformation.
+The repository also contains generator tests using a sample shop YAML file and the generated \code{output/system.yaml} file.
+These tests check the generated files and application behaviour separately from the UML build runs.
 
 \subsection{End-to-End Pipeline Evaluation}
-Each of the two models was input into the same Apache Ant build configuration. The invalid pipeline showcased 8 errors shown in Appendix A.
+Each model was input into the same Apache Ant build configuration.
+The booking model produced eight validation errors and no warnings, stopping before YAML generation, as shown in Figure~\ref{fig:booking-validation-results}.
 The valid model was able to successfully generate application code scaffolding based on the input OrderMicroServiceDemo model. 
 The build run passed the EVL stage, successfully generated YAML and traceability artifacts and proceeded to generate application code. 
 
+\subsection{Generated API and Deployment Checks}
+The Makefile provides a basic API test for the generated order application.
+It adds customer 1, named Ada, if the record does not already exist, then sends three HTTP requests.
+Table~\ref{tab:demo-expectations} lists the expected responses before and after adding the customer lookup implementation from the README.
+The script checks whether the customer route still contains the generated stub and selects the expected status codes.
+The test fails if a response has a different status code.
+These are expected responses; they were not measured during the two UML build runs.
+
+\begin{table}[htbp]
+    \caption{Expected HTTP statuses checked by the Makefile demo.}
+    \label{tab:demo-expectations}
+    \centering
+    \small
+    \begin{tabular}{@{}lcc@{}}
+        \toprule
+        Request & Initial scaffold & Customer lookup added \\
+        \midrule
+        \code{GET /customers/1} & 501 & 200 \\
+        \code{GET /customers/2} & 501 & 404 \\
+        \code{GET /orders/1} & 501 & 501 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Before adding the customer lookup, all three requests should return HTTP 501 because the operations are not implemented.
+After adding the customer lookup, the test checks the generated route, handwritten code and database connection together.
+A missing customer should return HTTP 404, while the unfinished order operation should still return HTTP 501.
+The \code{make demo} command regenerates the code before starting the containers, allowing the test to check that handwritten code is preserved.
+The test checks status codes and prints response bodies, but does not check their contents.
+
+\subsection{Generator Test Coverage}
+The tests in \code{generator/tests/} check the generated code in more detail.
+Loader tests check invalid YAML, missing references, invalid routes and conflicting names.
+API tests check that OpenAPI lists the modelled routes, inputs have the expected types, and routes call the implementation classes and return the expected responses.
+Database tests check generated columns, primary keys and foreign keys.
+PostgreSQL tests check table creation, stored relationships and restrictions on deleting referenced records.
+
+Regeneration tests check that repeated runs produce the same files, preserve handwritten code and remove outdated generated files.
+Another test adds an operation to the model and checks that the existing implementation is preserved but cannot start until the new operation is implemented.
+Other tests use Ruff to check code style and \code{ty} to check types.
+They also check the generated Dockerfile and Compose configuration.
+These tests are included in the repository, but their results must be recorded before reporting how many passed.
+
 \subsection{Results and Evaluation Limitations}
+The two model runs show that the pipeline rejects the invalid booking model and generates scaffolding for the valid order model.
+Testing two models does not show that all 55 EVL rules work correctly or that the approach supports other microservice designs.
+The eight errors in the booking model do not test each rule separately.
+Further testing could change a valid model to break one rule at a time and check that each violation is detected.
+
+The evaluation does not measure generation time, API performance, development effort or the amount of handwritten code saved.
+It also does not compare the approach with manual implementation or another generator.
+Further evaluation could record the tools and environment used, test results, demo responses and generation times for larger models.
+Traceability could be checked by comparing the expected UML-to-YAML mappings with the DOT output.
+The API test covers customer lookup and unfinished order operations.
+It does not test more complex workflows or communication between applications.
 
 \section{Limitations and Future Work}\label{sec:limitations}
 
@@ -239,6 +297,24 @@ The results demonstrate the feasibility of automating model-driven microservice 
 
 Future work could extend the profile and validation rules to give modellers greater flexibility.
 Integrating behavioural models could also support the generation of method implementations, reducing the amount of handwritten code required.
+
+
+
+\section{Contributions}\label{sec:contributions}
+% Replace these placeholders with the authors' confirmed division of work.
+\begin{description}
+    \item[Xavier Lin.] \textit{To be completed: describe contributions to the project and report.}
+    \item[Hunter Huchenski.] \textit{Shared designing the profile with Xavier, 
+    designed the OrderMicroServiceDemo sample model, created the EVL file and shared in planning the constraints,
+    designed the EGL transformations and helped design the build orchestrator up until the code generation, created the slide deck,
+    contributed to half of the report.
+    }
+\end{description}
+
+\section*{AI Disclosure Statement}
+OpenAI's ChatGPT (Codex) was used to help develop the EVL and EGL files as well as create the build.xml orchestration file. 
+Major gaps in design coverage for our constraints were also evaluated using AI, such as checking coverage for database table constraints.
+Documentation which captured our constraints and design decisions was also created using AI and reviewed by us to ensure it was consistent and accurate.
 
 
 
