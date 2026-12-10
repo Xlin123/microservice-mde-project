@@ -1,0 +1,38 @@
+The route `make demo-implement` adds to the generated skeleton: CustomerRouter.get_customer
+and the repository method behind it. Applied with patch -p1 from example/order-application.
+
+--- a/order_application/repositories.py
++++ b/order_application/repositories.py
+@@ -5,7 +5,10 @@
+ order_application_generated.repositories.
+ """
+
++from sqlalchemy import orm
++
+ from order_application_generated import repositories, schemas
++from order_application_generated.db import models
+ from order_application_generated.runtime.errors import NotImplementedOperation
+
+
+@@ -13,7 +16,9 @@
+     """Implements CustomerRepository."""
+
+     def find_customer(self, *, customer_id: int) -> schemas.CustomerSchema | None:
+-        raise NotImplementedOperation('CustomerRepository.find_customer')
++        with orm.Session(self.order_database_engine) as session:
++            customer = session.get(models.Customer, customer_id)
++            return None if customer is None else schemas.CustomerSchema.model_validate(customer)
+
+
+ class OrderRepostoryImpl(repositories.OrderRepostory):
+--- a/order_application/routers.py
++++ b/order_application/routers.py
+@@ -13,7 +13,7 @@
+     """Implements CustomerRouter."""
+
+     def get_customer(self, *, customer_id: int) -> schemas.CustomerSchema | None:
+-        raise NotImplementedOperation('CustomerRouter.get_customer')
++        return self.customer_repository.find_customer(customer_id=customer_id)
+
+
+ class OrderRouterImpl(routers.OrderRouter):
