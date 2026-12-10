@@ -1,29 +1,62 @@
 # microservice-mde-project
 
-## Running everything
+Generates Python microservices from a UML model: EVL validation, then a YAML IR, then
+FastAPI/SQLAlchemy services run in Docker.
 
-Needs Papyrus 7.1 (with Epsilon), a JDK, Ant, uv and Docker. `make help` lists the targets.
+## Requirements
+
+- Eclipse Papyrus 7.1 with Epsilon
+- JDK and Apache Ant
+- uv (installs Python 3.13 and the generator's dependencies)
+- Docker with Compose, for the demo
+
+## Documentation
+
+- `documentation/architecture.md`: generator design and generated code layout
+- `documentation/mappings.md`: UML-to-code mappings and EVL constraints (CON-01 to CON-55)
+- `documentation/generalized-system-schema.yaml`: YAML IR schema
+- `documentation/final_report/final-report.pdf`: final report
+- `PAPYRUS_GIT.md`: importing the repo into Papyrus
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `MicroservicesProfile/` | UML profile, EVL rules, EGL transformations |
+| `MicroServiceModels/` | Example models, including `OrderMicroserviceDemo.uml` |
+| `generator/` | YAML IR to Python services generator |
+| `example/` | Generated demo app |
+| `documentation/` | Architecture, mappings, IR schema, final report |
+| `tools/` | Makefile helpers and the demo patch |
+
+## Running
+
+Ant runs the whole build: EVL validation, then `output/system.yaml` (only if validation
+passes), then the services in `example/`. Point it at your Papyrus plugins folder:
 
 ```bash
-make generate    # Ant build: EVL validation -> output/system.yaml -> example/
-make demo        # build, run example/ in Docker, call its API, open /docs
-make example-reset   # back to the skeleton after pasting in the route below
-make demo-down   # stop it and delete the database
+ant -f build.xml
 ```
+### If this is running on windows:
+The default is `~/Applications/papyrus-7.1/Papyrus/plugins`. In PowerShell, quote the
+argument: `ant -f build.xml "-Depsilon.plugins=C:\path\to\Papyrus\plugins"`. Override other
+paths with `-Dmodel.file=`, `-Doutput.file=` and `-Dcode.dir=` (absolute).
 
-`ant -f build.xml` alone does the build: it validates the model with EVL, writes
-`output/system.yaml` only if validation passes, then generates the services into `example/`.
-Override with `-Dmodel.file=`, `-Doutput.file=` and `-Dcode.dir=` (absolute paths).
+### The demo makefile:
+
+```bash
+make demo            # build, run example/ in Docker, call the API, open /docs
+make demo-implement  # add one route and call it again
+make example-reset   # back to the skeleton
+make demo-down       # stop and delete the database
+```
 
 ## Demo
 
-`example/` holds no application code: the build writes it as a skeleton whose routes answer
-501. `make demo` shows that; `make demo-implement` then adds one route by applying
-`tools/demo-implement.patch`, rebuilds the app and calls it again. Both detect the stage from
-`routers.py` and check the matching status codes (customer 1 is 200, customer 2 is 404, orders
-stay 501). `make example-reset` returns to the skeleton.
+The build writes `example/` as a skeleton whose routes return 501. `make demo-implement`
+applies `tools/demo-implement.patch`, after which customer 1 returns 200, customer 2 returns
+404 and orders stay 501. The patch, if you prefer to paste it by hand:
 
-The patch makes these edits, which you can also paste in by hand.
 In `example/order-application/order_application/repositories.py`, replace the imports with:
 
 ```python
@@ -34,7 +67,7 @@ from order_application_generated.db import models
 from order_application_generated.runtime.errors import NotImplementedOperation
 ```
 
-and replace `find_customer` in `CustomerRepositoryImpl` with:
+and `find_customer` in `CustomerRepositoryImpl` with:
 
 ```python
     def find_customer(self, *, customer_id: int) -> schemas.CustomerSchema | None:
@@ -51,46 +84,16 @@ In `example/order-application/order_application/routers.py`, replace `get_custom
         return self.customer_repository.find_customer(customer_id=customer_id)
 ```
 
-Design: `documentation/architecture.md`.
+## EVL validation
 
-## Running the EVL validation
+`MicroservicesProfile/validation/microservices.evl` implements CON-01 to CON-55
+(`documentation/mappings.md`, Section 5). Messages start with the `[CON-xx]` id, then the
+element and reason. CON-05 and CON-16 are warnings; the rest are errors.
 
-The rules in `MicroservicesProfile/validation/microservices.evl` (the file `build.xml` runs) implement CON-01 through
-CON-55 in Section 5 of `documentation/mappings.md`. Each message starts with its
-`[CON-xx]` id, followed by the affected element and a reason on separate lines.
-The console also reports the total errors and warnings. CON-05 and CON-16 are warnings; all other rules report errors.
+To run it in Eclipse (needs Epsilon Core and Epsilon EMF Integration from
+`https://download.eclipse.org/epsilon/updates/`):
 
-Prerequisites: Eclipse with Papyrus and Epsilon installed (Help, Install New Software,
-`https://download.eclipse.org/epsilon/updates/`, pick "Epsilon Core" and "Epsilon EMF
-Integration"). Import the profile project and the project containing your application model.
-
-1. Open `MicroservicesProfile/validation/microservices.evl` and choose Run As, EVL Validation.
-2. On the Models tab add a model of type **UML model**:
-   - Name: `Model`
-   - Model file: the `.uml` application model to validate, with `MicroservicesProfile` applied
-   - Tick "Read on load", untick "Store on disposal".
-3. Run. Failures appear in the Validation view; `constraint` rows are errors, `critique`
-   rows are warnings.
-
-Save the launch configuration as `MicroservicesProfile/validation/microservices.launch` (Common tab, Shared file)
-so the team gets the same settings.
-
-The validator follows method dependencies through service and utility branches,
-checks router scopes independently through class dependencies, and terminates on
-cycles. Inherited container roles are recognized. Profile definitions, stereotype
-extensions and canonical UML libraries are excluded from application validation.
-Standard primitive types are checked by library identity, not just by name.
-
-## Validation policies
-
-CON-45 currently compares quoted, case-preserving PostgreSQL identifiers after
-the standard 63-byte UTF-8 identifier limit, including multibyte truncation
-collisions. The generator must use the same policy, or this comparison must be
-updated when the identifier-generation decision in mappings.md is settled.
-
-Python names use NFKC normalization and the Java runtime's Unicode identifier
-tables, with Python reserved keywords excluded. Non-ASCII naming requires a Java
-runtime whose Unicode repertoire covers the target Python identifiers.
-
-These checks validate the declared model. Argument binding, handwritten method
-behavior, API serialization, and SQL/YAML/code generation remain separate work.
+1. Right-click `microservices.evl`, Run As, EVL Validation.
+2. On the Models tab add a **UML model** named `Model`, pointing at the `.uml` file to
+   validate. Tick "Read on load", untick "Store on disposal".
+3. Run. Results show in the Validation view (`constraint` = error, `critique` = warning).

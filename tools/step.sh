@@ -7,7 +7,7 @@
 #   SUMMARY  shell snippet that reads the log on stdin and prints a short summary
 #
 # Example:
-#   tools/step.sh tests 'Generator tests' "grep -o '[0-9]* passed'" -- uv run pytest
+#   tools/step.sh lint 'Generator lint' "tail -n 1" -- uv run ruff check
 #
 # With VERBOSE=1 the output also streams to the terminal. On failure the
 # last 40 log lines are printed so the failure is visible without opening the log.
