@@ -251,8 +251,6 @@ The pipeline was evaluated using one valid and one invalid model.
 The valid input is the OrderMicroserviceDemo sample model, which represents order and customer management using application and database containers, routers, services, repositories and entities.
 The invalid booking model represents a service but fails the EVL validation rules.
 These models check whether valid input completes the pipeline and invalid input is rejected before transformation.
-The repository also contains generator tests using a sample shop YAML file and the generated \code{output/system.yaml} file.
-These tests check the generated files and application behaviour separately from the UML build runs.
 
 \subsection{End-to-End Pipeline Evaluation}
 Each model was input into the same Apache Ant build configuration.
@@ -289,19 +287,6 @@ After adding the customer lookup, the test checks the generated route, handwritt
 A missing customer should return HTTP 404, while the unfinished order operation should still return HTTP 501.
 The \code{make demo} command regenerates the code before starting the containers, allowing the test to check that handwritten code is preserved.
 The test checks status codes and prints response bodies, but does not check their contents.
-
-\subsection{Generator Test Coverage}
-The tests in \code{generator/tests/} check the generated code in more detail.
-Loader tests check invalid YAML, missing references, invalid routes and conflicting names.
-API tests check that OpenAPI lists the modelled routes, inputs have the expected types, and routes call the implementation classes and return the expected responses.
-Database tests check generated columns, primary keys and foreign keys.
-PostgreSQL tests check table creation, stored relationships and restrictions on deleting referenced records.
-
-Regeneration tests check that repeated runs produce the same files, preserve handwritten code and remove outdated generated files.
-Another test adds an operation to the model and checks that the existing implementation is preserved but cannot start until the new operation is implemented.
-Other tests use Ruff to check code style and \code{ty} to check types.
-They also check the generated Dockerfile and Compose configuration.
-These tests are included in the repository, but their results must be recorded before reporting how many passed.
 
 \subsection{Results and Evaluation Limitations}
 The two model runs show that the pipeline rejects the invalid booking model and generates scaffolding for the valid order model.
@@ -384,6 +369,7 @@ Major gaps in design coverage for our constraints were also evaluated using AI, 
 Documentation which captured our constraints and design decisions was also created using AI and reviewed by us to ensure it was consistent and accurate.
 Anthropic's Claude was used to help write the code generator's rule checks (\code{rules.py}), which re-validate the YAML file before any code is generated.
 Claude also generalised a hand-written microservice implementation into Jinja2 templates.
+Claude also wrote the demo helper scripts in \code{tools/}: \code{step.sh}, which prints each build step's result, \code{expect-evl-failure.sh}, which passes only when EVL rejects an invalid model, and \code{demo-implement.patch}, which adds the customer lookup route for the demo.
 
 
 
