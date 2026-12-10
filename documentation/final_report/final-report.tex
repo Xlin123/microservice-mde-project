@@ -46,12 +46,34 @@
 \maketitle
 
 \section{Introduction}\label{sec:introduction}
+Microservice architecture splits an application into small, independent components, each
+owning its own dependencies, code and data.
+The independence comes at a cost: every service needs the same scaffolding, from HTTP router contracts and request schemas to
+database access, container images and deployment configuration.
+When done traditionally and written by hand, these changes become repetitive across the application and leave a lot of
+room for errors.
+
+This project applies model-driven engineering methodologies to microservices by treating the
+models as the source of truth and deriving code from them automatically.
+Models are cheap, and microservices should be as well. This project generates Python
+FastAPI service scaffolding, packaged as deployable containers, directly from a Papyrus UML
+model.
 
 \section{Approach and Implementation}\label{sec:approach}
 
 \subsection{Model-Driven Pipeline Overview}
+The pipeline turns a stereotyped Papyrus UML model into running containers in five stages.
+A modeller first describes the system using the microservice profile.
+EVL then validates the model against 55 rules, and any error stops the build before
+anything is generated.
+An EGL transformation writes the validated model to an intermediate YAML file, together with
+a trace of its source-to-target mappings.
+A Python code generator reads the YAML and writes FastAPI services, database models,
+Dockerfiles and a Compose file, and developers then implement the generated stubs.
+Apache Ant chains the automated stages into a single build, and Docker Compose deploys the
+result.
 
-\subsection{UML Profile and Microservice Mappings}
+\subsection{UML Profile and Microservice Mappings}\label{sec:profile}
 A custom UML profile was created to capture microservice capabilities within extended UML objects. 
 Profiles reduced complexity for parsing models, as stereotypes remove ambiguity from generic UML objects.
 Table~\ref{tab:microservice-stereotypes} lists the eight stereotypes and the HTTP method enumeration. 
@@ -123,7 +145,7 @@ Table~\ref{tab:sql-type-mappings} summarizes the supported column types.
     \end{tabular}
 \end{table}
 
-\subsection{Model Validation with EVL}
+\subsection{Model Validation with EVL}\label{sec:validation}
 EVL (Epsilon Validation Language) defines constraints that check whether models follow the rules of the DSL before YAML and code generation.
 Rules are organized into contexts that select the UML element types to inspect.
 Guards narrow the selection to elements for which a rule applies, such as classes with the \st{Router} stereotype.
@@ -159,7 +181,7 @@ Of these rules, 53 report errors and two report warnings. The Ant build stops on
     \end{tabularx}
 \end{table}
 
-\subsection{UML-to-YAML Transformation and Traceability}
+\subsection{UML-to-YAML Transformation and Traceability}\label{sec:transformation}
 EGL (Epsilon Generation Language) generates an intermediate YAML file representing the microservice UML model.
 The YAML file is consumed by the downstream code generator and provides a more readable representation of the system than the UML model's XMI format.
 The EGL template uses embedded code to traverse the loaded UML model and insert element values into the YAML structure.
@@ -176,11 +198,52 @@ Graphviz can render this file as an SVG diagram, the recorded mappings between U
 The generated mapping diagram is shown in Figure~\ref{fig:transformation-trace} in Appendix~\ref{app:transformation-trace}.
 
 
-\subsection{Python Code Generation}
+\subsection{Python Code Generation}\label{sec:codegen}
+A Python code generator turns the YAML file into a deployable project for each application
+service.
+The generator loads the YAML into Python dataclasses that mirror the YAML schema.
+Each type, such as a router, service, repository or entity, has its own dataclass, so a
+router's \code{prefix} and \code{depends\_on} are typed fields in the object.
+Therefore the Jinja2 templates only lay the code out, reading attributes such as
+\code{router.prefix} that derive directly from the source UML model.
 
-\subsection{Developer Implementations and Regeneration}
+Each application produces an abstract package, holding routers, services, repositories,
+SQLAlchemy models, Pydantic schemas and a Dockerfile, alongside a client package of stub
+implementations, and a single Compose file wires the application containers to their
+PostgreSQL databases.
 
-\subsection{Apache Ant Build Automation and Container Deployment}
+\subsection{Developer Implementations and Regeneration}\label{sec:regeneration}
+Each application project holds two packages that follow the generation gap pattern.
+The generated package contains the abstract routers, services and repositories and is
+replaced in full on every run, while the client package holds the developer's
+implementations and is never overwritten.
+Because each implementation subclasses its abstract counterpart, regenerating after a model
+change turns any mismatch between model and implementation into a visible break rather
+than silent drift.
+A newly modelled or renamed method becomes an abstract method that the existing
+implementation lacks, so Python refuses to instantiate the class and the application fails
+at start-up.
+The generated project also configures ty as its type checker, which reports these breaks
+before the application runs, along with changes that would otherwise only fail when a
+route is called, such as an implementation whose signature no longer matches the
+regenerated abstract method, or a call to a repository method that no longer exists.
+Ruff, configured alongside it, keeps hand-written code consistent with the generated
+package's formatting and import conventions.
+
+\subsection{Apache Ant Build Automation and Container Deployment}\label{sec:build}
+Apache Ant runs the automated stages as a single build defined in \code{build.xml}.
+Each target depends on the one before it, so loading the model, EVL validation, YAML
+generation and code generation always run in order, and a failure at any stage stops every
+stage after it.
+Ant runs the Epsilon tasks headlessly from Papyrus's plugin libraries, so the pipeline does
+not require the Papyrus IDE to be open, and the model, output and code paths can be
+overridden from the command line to build any conforming model.
+The generated Compose file then deploys the system: each database container becomes a
+PostgreSQL service with a named volume and a password supplied as a Docker secret, and each
+application container is built from its generated multi-stage Dockerfile and started only
+once its database reports healthy.
+Container names, ports and database settings all come from the model's tagged values, so
+the deployment configuration is regenerated with the code whenever the model changes.
 
 \section{Evaluation}\label{sec:evaluation}
 \subsection{Evaluation Setup}\label{sec:evaluation-setup}
@@ -301,9 +364,14 @@ Integrating behavioural models could also support the generation of method imple
 
 
 \section{Contributions}\label{sec:contributions}
-% Replace these placeholders with the authors' confirmed division of work.
 \begin{description}
-    \item[Xavier Lin.] \textit{To be completed: describe contributions to the project and report.}
+    \item[Xavier Lin.] \textit{Shared designing the profile with Hunter,
+    shared in planning the EVL constraints with Hunter,
+    created the booking sample model, since outdated, used to check EVL validation failures,
+    built the Python code generator and added its step to the build orchestrator,
+    created the Docker Compose deployment and the Makefile,
+    contributed to half of the report.
+    }
     \item[Hunter Huchenski.] \textit{Shared designing the profile with Xavier, 
     designed the OrderMicroServiceDemo sample model, created the EVL file and shared in planning the constraints,
     designed the EGL transformations and helped design the build orchestrator up until the code generation, created the slide deck,
@@ -315,6 +383,8 @@ Integrating behavioural models could also support the generation of method imple
 OpenAI's ChatGPT (Codex) was used to help develop the EVL and EGL files as well as create the build.xml orchestration file. 
 Major gaps in design coverage for our constraints were also evaluated using AI, such as checking coverage for database table constraints.
 Documentation which captured our constraints and design decisions was also created using AI and reviewed by us to ensure it was consistent and accurate.
+Anthropic's Claude was used to help write the code generator's rule checks (\code{rules.py}), which re-validate the YAML file before any code is generated.
+Claude also generalised a hand-written microservice implementation into Jinja2 templates.
 
 
 
